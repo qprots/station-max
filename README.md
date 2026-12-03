@@ -214,8 +214,8 @@ cd scripts
 
 Скрипт:
 * Создает `/opt/fakequasar/certs` и копирует ваши сертификаты из `certs/`.
-* Настраивает `real_sync_info.json` с авто-активацией ADB (`remoteActivation: true`).
-* Разворачивает Nginx-конфиг для эмуляции серверов Яндекса (`quasar.yandex.net`).
+* Настраивает `real_sync_info.json` с авто-активацией ADB (`remoteActivation: true`), отключённым `updatesV4Api` и включёнными быстрыми командами (`enabledCommandSpotters`).
+* Разворачивает Nginx-конфиг для эмуляции серверов Яндекса (`quasar.yandex.net`), блокировки OTA (`/check_updates`, `/tv/api/v4/updates`, `/allow_update`, `/confirm_update`, `/ota/`) и отбрасывания прямых IP-запросов (`default_server` / `ssl_reject_handshake on`).
 * Настраивает `dnsmasq` для перенаправления доменов на ваш сервер.
 
 ### Шаг 2: Безопасный даунгрейд до 5000000921
@@ -271,6 +271,7 @@ Quasar Bridge поддерживает два варианта реализац�
 ```bash
 ./scripts/deploy_standalone.sh <STATION_IP>
 ```
+Скрипт автоматически собирает `/data/dropbear/etc/ssl/certs/ca-certificates.crt` для проверки TLS-сертификатов в Go и добавляет `/odm/bin/start-quasar.sh &` в `/data/local/tmp/cmdin` для автозапуска после перезагрузки.
 *Для отката обратно на внешний сервер:* `./scripts/rollback_standalone.sh <STATION_IP> <SERVER_IP>`
 
 #### Вариант Б: На внешнем сервере (External Server Mode)
