@@ -1055,3 +1055,228 @@ func TestNativeSoundCloudAutoNextAndFailureHandling(t *testing.T) {
 		t.Fatalf("expected clear_queue to suppress later sc_next, got %d audio_play", cAfterStop)
 	}
 }
+
+func TestNativeSoundCloudVoiceCommandsAndTrackInfo(t *testing.T) {
+	_, sc := newMockSoundCloudServer(t)
+
+	var mu sync.Mutex
+	var upFrames, downFrames []*wire.Frame
+	up := func(ctx context.Context, k websocket.MessageType, data []byte) error {
+		f := wire.Decode(data, wire.ClientToServer)
+		mu.Lock()
+		upFrames = append(upFrames, &f)
+		mu.Unlock()
+		return nil
+	}
+	down := func(ctx context.Context, k websocket.MessageType, data []byte) error {
+		f := wire.Decode(data, wire.ServerToClient)
+		mu.Lock()
+		downFrames = append(downFrames, &f)
+		mu.Unlock()
+		return nil
+	}
+
+	n := NewNative(context.Background(), up, down, &fakeMusicFallback{})
+	n.FkCensor = NewFkCensorCatalog(FkCensorConfig{Disabled: true})
+	n.FkCensorBaseURL = "http://127.0.0.1:8443"
+	n.SoundCloud = sc
+	n.ShouldListen = true
+	defer n.Close()
+
+	sendQuery := func(id string, streamID int64, text, playerStreamID string, playerStateEnum *device.TDeviceState_TAudioPlayer_TPlayerState, offsetMS *int32) {
+		var devState *device.TDeviceState
+		if playerStreamID != "" || playerStateEnum != nil || offsetMS != nil {
+			ap := &device.TDeviceState_TAudioPlayer{
+				PlayerState: playerStateEnum,
+				OffsetMs:    offsetMS,
+			}
+			if playerStreamID != "" {
+				ap.CurrentlyPlaying = &device.TDeviceState_TAudioPlayer_TCurrentlyPlaying{StreamId: new(playerStreamID)}
+			}
+			devState = &device.TDeviceState{AudioPlayer: ap}
+		}
+		msg := &client.TClientMessage{
+			Message: &client.TClientMessage_Event{
+				Event: &client.TClientMessage_TEvent{
+					Header: &header.TEventHeader{MessageId: id, StreamId: new(streamID)},
+					Event: &client.TClientMessage_TEvent_TextInput{
+						TextInput: &request.TAliceRequestProto{
+							Header: &request.TAliceRequestProto_THeader{RequestId: new(id)},
+							Request: &request.TAliceRequestProto_TRequest{
+								DeviceStateType: &request.TAliceRequestProto_TRequest_DeviceState{DeviceState: devState},
+								Event:           &common.TEvent{Type: common.EEventType_text_input.Enum(), Text: new(text)},
+							},
+						},
+					},
+				},
+			},
+		}
+		b, _ := (wire.Frame{Client: msg, Prefix: []byte("AAPI")}).Marshal()
+		if err := n.Client(context.Background(), websocket.MessageBinary, b); err != nil {
+			t.Fatal(err)
+		}
+		time.Sleep(45 * time.Millisecond)
+	}
+
+	takeResponses := func() (ttsOut string, audioDir *directives.TDirective, stopCount int, nextCount int, ttsGenTexts []string, upstreamTexts []string) {
+		mu.Lock()
+		defer mu.Unlock()
+		for _, df := range downFrames {
+			if ar := df.Server.GetEvent().GetAliceResponse(); ar != nil {
+				if speech := ar.GetVoiceResponse().GetOutputSpeech().GetText(); speech != "" {
+					ttsOut = speech
+					if ar.GetVoiceResponse().GetShouldListen() {
+						t.Fatalf("expected ShouldListen=false for playback answer %q", speech)
+					}
+				}
+				for _, d := range ar.GetResponse().GetDirectives() {
+					switch d.GetName() {
+					case "audio_play":
+						audioDir = d
+					case "audio_stop":
+						stopCount++
+					case scCallbackNext:
+						nextCount++
+					}
+				}
+			}
+		}
+		for _, uf := range upFrames {
+			if tg := uf.Client.GetEvent().GetTtsGenerate(); tg != nil {
+				ttsGenTexts = append(ttsGenTexts, tg.GetText())
+			}
+			if ti := uf.Client.GetEvent().GetTextInput(); ti != nil {
+				upstreamTexts = append(upstreamTexts, ti.GetRequest().GetEvent().GetText())
+			}
+		}
+		downFrames = nil
+		upFrames = nil
+		return
+	}
+
+	// Seed queue manually with realistic SoundCloud item ("7. Animal Jazz - Стереолюбовь")
+	s1 := "sc-stream-info-1"
+	item1 := playableQueueItem{
+		URL:        "http://127.0.0.1:8443/sc-audio/462344220.mp3",
+		Title:      "7. Animal Jazz - Стереолюбовь",
+		Subtitle:   "RandomUploader",
+		Format:     fkCensorAudioFormatMP3,
+		Source:     queueSourceSoundCloud,
+		TrackID:    "462344220",
+		DurationMS: 240000,
+	}
+	item2 := playableQueueItem{
+		URL:        "http://127.0.0.1:8443/sc-audio/7770005.mp3",
+		Title:      "Второй Трек",
+		Subtitle:   "Второй Артист",
+		Format:     fkCensorAudioFormatMP3,
+		Source:     queueSourceSoundCloud,
+		TrackID:    "7770005",
+		DurationMS: 180000,
+	}
+	n.mu.Lock()
+	n.audioQueue = []playableQueueItem{item1, item2}
+	n.audioQueueIndex = 0
+	n.audioQueueStreamID = s1
+	n.mu.Unlock()
+
+	// 1. "Исполнитель" asks artist -> splits "7. Animal Jazz - Стереолюбовь" cleanly and triggers TTS.
+	sendQuery("q-artist", 41, "Исполнитель", s1, device.TDeviceState_TAudioPlayer_Playing.Enum(), new(int32(30000)))
+	speech, _, _, _, ttsGen, upTexts := takeResponses()
+	if !strings.Contains(speech, "Animal Jazz") || !strings.Contains(speech, "Стереолюбовь") || strings.Contains(speech, "7.") {
+		t.Fatalf("artist response = %q, want Animal Jazz + Стереолюбовь without track number prefix", speech)
+	}
+	if len(ttsGen) != 1 || ttsGen[0] != speech || len(upTexts) != 0 {
+		t.Fatalf("expected 1 TTS synthesis and 0 upstream text leaks, got tts=%v up=%v", ttsGen, upTexts)
+	}
+
+	// 2. "Кто что за песня играет сейчас?" asks track title (real ASR wording from station logs).
+	sendQuery("q-track", 42, "Кто что за песня играет сейчас?", s1, device.TDeviceState_TAudioPlayer_Playing.Enum(), new(int32(35000)))
+	speech, _, _, _, ttsGen, upTexts = takeResponses()
+	if !strings.Contains(speech, "Сейчас играет") || !strings.Contains(speech, "Animal Jazz") || !strings.Contains(speech, "Стереолюбовь") {
+		t.Fatalf("track info response = %q", speech)
+	}
+	if len(ttsGen) != 1 || len(upTexts) != 0 {
+		t.Fatalf("expected 1 TTS and 0 upstream text leaks, got tts=%v up=%v", ttsGen, upTexts)
+	}
+
+	// 3. Different active stream ("yandex-stream") must NOT be intercepted.
+	sendQuery("q-yandex", 43, "Исполнитель", "yandex-stream", device.TDeviceState_TAudioPlayer_Playing.Enum(), new(int32(10000)))
+	speech, _, _, _, _, upTexts = takeResponses()
+	if speech != "" || len(upTexts) != 1 || upTexts[0] != "Исполнитель" {
+		t.Fatalf("expected yandex-stream query to forward upstream, got speech=%q up=%v", speech, upTexts)
+	}
+
+	// 4. "Пауза" emits audio_stop, saves 42000ms offset; info and "Продолжи" work even if station cleared StreamId on pause!
+	sendQuery("q-pause", 44, "Пауза", s1, device.TDeviceState_TAudioPlayer_Playing.Enum(), new(int32(42000)))
+	_, audioDir, stopCount, _, _, upTexts := takeResponses()
+	if stopCount != 1 || audioDir != nil || len(upTexts) != 0 {
+		t.Fatalf("pause got stop=%d audio=%v up=%v, want stop=1", stopCount, audioDir, upTexts)
+	}
+
+	sendQuery("q-artist-paused", 45, "Кто поет?", "", device.TDeviceState_TAudioPlayer_Stopped.Enum(), nil)
+	speech, _, _, _, _, upTexts = takeResponses()
+	if !strings.Contains(speech, "Animal Jazz") || len(upTexts) != 0 {
+		t.Fatalf("paused artist info got speech=%q up=%v", speech, upTexts)
+	}
+
+	sendQuery("q-resume", 46, "Продолжи", "", device.TDeviceState_TAudioPlayer_Stopped.Enum(), nil)
+	_, audioDir, _, nextCount, _, upTexts := takeResponses()
+	if audioDir == nil || nextCount != 1 || len(upTexts) != 0 {
+		t.Fatalf("resume got audio=%v next=%d up=%v", audioDir != nil, nextCount, upTexts)
+	}
+	stMap := audioDir.GetPayload().AsMap()["stream"].(map[string]any)
+	sResume, _ := stMap["id"].(string)
+	if off, _ := stMap["offset_ms"].(float64); off != 42000 || sResume == "" || sResume == s1 {
+		t.Fatalf("resume stream = %#v, want offset_ms=42000 and new stream id", stMap)
+	}
+
+	// 5. "Перемотай на 1 минуту вперед" advances offset_ms to 102000.
+	sendQuery("q-seek", 47, "Перемотай на 1 минуту вперед", sResume, device.TDeviceState_TAudioPlayer_Playing.Enum(), new(int32(42000)))
+	_, audioDir, _, nextCount, _, _ = takeResponses()
+	if audioDir == nil || nextCount != 1 {
+		t.Fatalf("seek got audio=%v next=%d", audioDir != nil, nextCount)
+	}
+	stSeek := audioDir.GetPayload().AsMap()["stream"].(map[string]any)
+	sSeek, _ := stSeek["id"].(string)
+	if off, _ := stSeek["offset_ms"].(float64); off != 102000 {
+		t.Fatalf("seek offset_ms = %v, want 102000", stSeek["offset_ms"])
+	}
+
+	// 6. "Повтори трек" restarts from offset_ms=0.
+	sendQuery("q-restart", 48, "Повтори трек", sSeek, device.TDeviceState_TAudioPlayer_Playing.Enum(), new(int32(105000)))
+	_, audioDir, _, nextCount, _, _ = takeResponses()
+	if audioDir == nil || nextCount != 1 {
+		t.Fatalf("restart got audio=%v next=%d", audioDir != nil, nextCount)
+	}
+	stRestart := audioDir.GetPayload().AsMap()["stream"].(map[string]any)
+	sRestart, _ := stRestart["id"].(string)
+	if off, _ := stRestart["offset_ms"].(float64); off != 0 {
+		t.Fatalf("restart offset_ms = %v, want 0", stRestart["offset_ms"])
+	}
+
+	// 7. "Не нравится" skips to item2 ("Второй Артист — «Второй Трек»") and "Исполнитель" reports Subtitle artist.
+	sendQuery("q-dislike", 49, "Не нравится этот трек", sRestart, device.TDeviceState_TAudioPlayer_Playing.Enum(), new(int32(5000)))
+	_, audioDir, _, nextCount, _, _ = takeResponses()
+	if audioDir == nil || nextCount != 1 {
+		t.Fatalf("dislike got audio=%v next=%d", audioDir != nil, nextCount)
+	}
+	sNext, _ := audioDir.GetPayload().AsMap()["stream"].(map[string]any)["id"].(string)
+	sendQuery("q-artist-2", 50, "Кто исполнитель?", sNext, device.TDeviceState_TAudioPlayer_Playing.Enum(), new(int32(4000)))
+	speech, _, _, _, _, _ = takeResponses()
+	if !strings.Contains(speech, "Второй Артист") || !strings.Contains(speech, "Второй Трек") {
+		t.Fatalf("second track artist response = %q", speech)
+	}
+
+	// 8. "Стоп" clears session so later "Исполнитель" goes back to upstream.
+	sendQuery("q-stop", 51, "Стоп", sNext, device.TDeviceState_TAudioPlayer_Playing.Enum(), new(int32(6000)))
+	_, _, stopCount, _, _, _ = takeResponses()
+	if stopCount != 1 {
+		t.Fatalf("stop got stopCount=%d, want 1", stopCount)
+	}
+	sendQuery("q-after-stop", 52, "Исполнитель", "", device.TDeviceState_TAudioPlayer_Stopped.Enum(), nil)
+	speech, _, _, _, _, upTexts = takeResponses()
+	if speech != "" || len(upTexts) != 1 {
+		t.Fatalf("expected query after stop to forward upstream, got speech=%q up=%v", speech, upTexts)
+	}
+}

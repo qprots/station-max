@@ -128,6 +128,9 @@ type Native struct {
 	audioQueueStreamID string
 	scFallbackQueue    []playableQueueItem
 	scPreparedNext     scPreparedTransition
+	scPausedStreamID   string
+	scPausedOffsetMS   int64
+	scCloudCleared     bool
 	scSessionGen       uint64
 	scSeedTrackID      string
 	scSeenIDs          map[string]bool
@@ -755,9 +758,19 @@ func (n *Native) Server(ctx context.Context, k websocket.MessageType, data []byt
 		}
 		if r := e.GetAliceResponse(); r != nil && p.cloud {
 			for _, d := range r.GetResponse().GetDirectives() {
-				if isAudioPlayDirective(d) || isAudioSessionStopDirective(d) {
+				if isAudioPlayDirective(d) {
 					n.audioQueueStreamID = ""
+					n.fkcStreamID = ""
 					n.scPreparedNext = scPreparedTransition{}
+					n.scPausedStreamID = ""
+					n.scPausedOffsetMS = 0
+					n.scCloudCleared = false
+					n.scSessionGen++
+					break
+				}
+				if isAudioSessionStopDirective(d) {
+					n.scPreparedNext = scPreparedTransition{}
+					n.scCloudCleared = true
 					n.scSessionGen++
 					break
 				}

@@ -890,8 +890,15 @@ func (s *SoundCloudClient) soundCloudTrackQueueItem(tr SoundCloudTrack, baseURL 
 }
 
 func buildAudioPlayDirective(item playableQueueItem, streamID string) (*directives.TDirective, string, error) {
+	return buildAudioPlayDirectiveAtOffset(item, streamID, 0)
+}
+
+func buildAudioPlayDirectiveAtOffset(item playableQueueItem, streamID string, offsetMS int64) (*directives.TDirective, string, error) {
 	if streamID == "" {
 		streamID = newID()
+	}
+	if offsetMS < 0 {
+		offsetMS = 0
 	}
 	format := item.Format
 	if format == "" {
@@ -902,7 +909,7 @@ func buildAudioPlayDirective(item playableQueueItem, streamID string) (*directiv
 		"url":       item.URL,
 		"format":    format,
 		"type":      "Track",
-		"offset_ms": 0,
+		"offset_ms": offsetMS,
 	}
 	if item.DurationMS > 0 {
 		streamMap["duration_ms"] = item.DurationMS
@@ -1439,8 +1446,14 @@ func (n *Native) handleSoundCloudCallback(p *nativeRequest, name, cbStreamID, cb
 		if n.SoundCloud != nil && !n.SoundCloud.Disabled() {
 			if n.scPreparedNext.NextStreamID != "" && cbStreamID == n.scPreparedNext.NextStreamID && n.scPreparedNext.Gen == n.scSessionGen {
 				n.promoteSCPreparedLocked()
+				n.scCloudCleared = false
+				n.scPausedStreamID = ""
+				n.scPausedOffsetMS = 0
 			} else if cbStreamID != "" && cbStreamID == n.audioQueueStreamID {
 				n.scFailStreak = 0
+				n.scCloudCleared = false
+				n.scPausedStreamID = ""
+				n.scPausedOffsetMS = 0
 			}
 		}
 		activeStream := n.audioQueueStreamID
@@ -1473,11 +1486,12 @@ func (n *Native) handleSoundCloudCallback(p *nativeRequest, name, cbStreamID, cb
 	activeStream := n.audioQueueStreamID
 	prepared := n.scPreparedNext
 	validStream := cbStreamID != "" && (cbStreamID == activeStream || (prepared.NextStreamID != "" && cbStreamID == prepared.NextStreamID && prepared.Gen == n.scSessionGen))
+	cloudStopped := n.scCloudCleared && playerState.PlayerState != "Playing" && playerState.PlayerState != "Buffering"
 	playerTakenOver := playerState.StreamID != "" && playerState.StreamID != cbStreamID && !(prepared.NextStreamID == cbStreamID && playerState.StreamID == prepared.ForStreamID && prepared.Gen == n.scSessionGen)
 	failStreak := n.scFailStreak
 	n.mu.Unlock()
 
-	if scDisabled || !validStream || playerTakenOver {
+	if scDisabled || !validStream || cloudStopped || playerTakenOver {
 		slog.Info("soundcloud_callback_ignored", "request", requestTag(p.id), "event", name, "player_state", playerState.PlayerState, "cb_stream", requestTag(cbStreamID), "active_stream", requestTag(activeStream), "player_stream", requestTag(playerState.StreamID), "track_id", cbTrackID)
 		_ = n.reply(p, "")
 		return
@@ -1511,6 +1525,9 @@ func (n *Native) endSoundCloudSession() {
 	n.mu.Lock()
 	n.audioQueueStreamID = ""
 	n.scPreparedNext = scPreparedTransition{}
+	n.scPausedStreamID = ""
+	n.scPausedOffsetMS = 0
+	n.scCloudCleared = false
 	n.scSessionGen++
 	n.mu.Unlock()
 }
@@ -1550,6 +1567,9 @@ func (n *Native) startSoundCloudPlayback(p *nativeRequest, tracks []SoundCloudTr
 	n.markSCTrackSeenLocked(firstItem)
 	n.scFailStreak = 0
 	n.scPreparedNext = scPreparedTransition{}
+	n.scPausedStreamID = ""
+	n.scPausedOffsetMS = 0
+	n.scCloudCleared = false
 	n.mu.Unlock()
 
 	dir, err := n.SoundCloud.MakeAudioPlayDirective(first, streamID, baseURL)

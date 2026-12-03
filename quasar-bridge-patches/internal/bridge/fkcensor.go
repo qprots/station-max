@@ -12,6 +12,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -23,6 +24,7 @@ import (
 	response "github.com/freequasar/quasar-go-genproto/proto/alice/protos/api/alicekit/events/alice_response"
 	"google.golang.org/protobuf/types/known/structpb"
 
+	"quasarbridge/internal/playback"
 	"quasarbridge/internal/sound"
 )
 
@@ -849,6 +851,14 @@ func extractDirectiveTrackIDs(payload map[string]any) []string {
 
 // MakeAudioPlayDirective builds a standalone audio_play client_action directive for refused/deleted tracks.
 func (c *FkCensorCatalog) MakeAudioPlayDirective(ctx context.Context, track FkCensorTrack, streamID, baseURL string) (*directives.TDirective, error) {
+	return c.MakeAudioPlayDirectiveAtOffset(ctx, track, streamID, baseURL, 0)
+}
+
+// MakeAudioPlayDirectiveAtOffset builds an audio_play directive for an FkCensor track at offsetMS.
+func (c *FkCensorCatalog) MakeAudioPlayDirectiveAtOffset(ctx context.Context, track FkCensorTrack, streamID, baseURL string, offsetMS int64) (*directives.TDirective, error) {
+	if offsetMS < 0 {
+		offsetMS = 0
+	}
 	format := c.DetectFormat(ctx, track)
 	localURL := c.LocalTrackURL(baseURL, track.ID, format)
 	if streamID == "" {
@@ -867,7 +877,7 @@ func (c *FkCensorCatalog) MakeAudioPlayDirective(ctx context.Context, track FkCe
 			"url":       localURL,
 			"format":    format,
 			"type":      "Track",
-			"offset_ms": 0,
+			"offset_ms": offsetMS,
 		},
 		"metadata":    meta,
 		"screen_type": "Default",
@@ -1288,7 +1298,14 @@ func (n *Native) fkcBaseURL() string {
 }
 
 func (n *Native) prepareFkCensorPlayback(p *nativeRequest, track FkCensorTrack, streamID, baseURL string) error {
-	dir, err := n.FkCensor.MakeAudioPlayDirective(p.ctx, track, streamID, baseURL)
+	return n.prepareFkCensorPlaybackAtOffset(p, track, streamID, baseURL, 0)
+}
+
+func (n *Native) prepareFkCensorPlaybackAtOffset(p *nativeRequest, track FkCensorTrack, streamID, baseURL string, offsetMS int64) error {
+	if offsetMS < 0 {
+		offsetMS = 0
+	}
+	dir, err := n.FkCensor.MakeAudioPlayDirectiveAtOffset(p.ctx, track, streamID, baseURL, offsetMS)
 	if err != nil {
 		return err
 	}
@@ -1297,6 +1314,7 @@ func (n *Native) prepareFkCensorPlayback(p *nativeRequest, track FkCensorTrack, 
 		URL:      n.FkCensor.LocalTrackURL(baseURL, track.ID, format),
 		StreamID: streamID,
 		Title:    track.DisplayTitle(),
+		OffsetMS: offsetMS,
 	}
 	n.mu.Lock()
 	defer n.mu.Unlock()
@@ -1308,6 +1326,9 @@ func (n *Native) prepareFkCensorPlayback(p *nativeRequest, track FkCensorTrack, 
 	p.soundExtraDirectives = nil
 	n.audioQueueStreamID = ""
 	n.scPreparedNext = scPreparedTransition{}
+	n.scPausedStreamID = ""
+	n.scPausedOffsetMS = 0
+	n.scCloudCleared = false
 	n.scSessionGen++
 	return nil
 }
@@ -1325,21 +1346,115 @@ func cExtractFormatFromDirective(d *directives.TDirective) string {
 	return fkCensorAudioFormatMP3
 }
 
-func fkcQueueNavigationCommand(text string) string {
-	norm := normFkCensorText(text)
-	words := strings.Fields(norm)
-	if len(words) > 0 && words[0] == "алиса" {
-		words = words[1:]
+var (
+	scTrackNumPrefixRegex = regexp.MustCompile(`^\d{1,3}\.\s+`)
+	localTrackInfoPhrases = []string{
+		"что играет", "что сейчас играет", "что играет сейчас", "что тут играет",
+		"что звучит", "что сейчас звучит", "что за песня", "что это за песня",
+		"кто что за песня играет", "кто что за песня играет сейчас", "что за трек",
+		"что это за трек", "что за музыка", "что это за музыка", "что за композиция",
+		"какая песня", "какая песня играет", "какая песня сейчас играет",
+		"какая сейчас песня", "какая играет песня", "какой трек", "какой трек играет",
+		"какой трек сейчас играет", "какой сейчас трек", "какой играет трек",
+		"какая музыка играет", "какая композиция", "название песни", "название трека",
+		"название", "какое название", "как называется песня", "как называется эта песня",
+		"как называется трек", "как называется этот трек", "как называется композиция",
+		"скажи название песни", "скажи название трека", "скажи какая песня",
+		"подскажи что за песня", "подскажи что за трек", "подскажи какая песня",
 	}
-	clean := strings.Join(words, " ")
-	switch clean {
-	case "дальше", "следующий", "следующий трек", "следующая песня", "следующую", "следующую песню", "переключи на следующий", "переключи на следующий трек":
-		return "next"
-	case "назад", "предыдущий", "предыдущий трек", "предыдущая песня", "предыдущую", "предыдущую песню", "переключи на предыдущий", "переключи на предыдущий трек":
-		return "prev"
-	default:
-		return ""
+	localArtistInfoPhrases = []string{
+		"исполнитель", "кто исполнитель", "какой исполнитель", "кто это исполнитель",
+		"назови исполнителя", "скажи исполнителя", "подскажи исполнителя", "имя исполнителя",
+		"кто поет", "кто сейчас поет", "кто это поет", "кто поет сейчас",
+		"кто поет эту песню", "кто поет песню", "кто исполняет", "кто это исполняет",
+		"кто исполняет эту песню", "кто играет", "кто сейчас играет", "кто это играет",
+		"кто автор", "кто автор песни", "кто автор трека", "кто написал песню",
+		"кто написал эту песню", "чья песня", "чья это песня", "чей трек",
+		"чей это трек", "какая группа", "какая группа поет", "какая группа играет",
+		"что за группа", "что за исполнитель", "что за артист", "какой артист",
+		"кто артист", "кто певец", "кто певица",
 	}
+)
+
+func parseLocalAudioCommand(text string) (string, string) {
+	norm := cleanText(text)
+	if norm == "" {
+		return "", ""
+	}
+	for _, excluded := range []string{"ютуб", "youtube", "смарттьюб", "smarttube", "зон", "zona", "лазимед", "lazymedia", "airplay", "эйрплей", "видео", "ролик", "фильм", "сериал", "клип"} {
+		if strings.Contains(norm, excluded) {
+			return "", ""
+		}
+	}
+
+	switch playback.Command(text) {
+	case "next":
+		return "next", ""
+	case "previous":
+		return "prev", ""
+	case "restart":
+		return "restart", ""
+	case "pause":
+		return "pause", ""
+	case "resume":
+		return "resume", ""
+	case "stop":
+		return "stop", ""
+	}
+
+	switch norm {
+	case "пропусти", "пропусти трек", "пропусти песню", "пропусти это", "скип", "скипни",
+		"не нравится", "не нравится трек", "не нравится песня", "не нравится этот трек", "не нравится эта песня",
+		"дизлайк", "поставь дизлайк", "другой трек", "другую песню", "давай дальше":
+		return "next", ""
+	case "верни назад", "верни предыдущий трек", "верни предыдущую песню", "верни трек назад":
+		return "prev", ""
+	case "с самого начала", "заново", "включи сначала", "включи с самого начала",
+		"повтори эту песню", "повтори этот трек", "повтори":
+		return "restart", ""
+	case "на паузу":
+		return "pause", ""
+	case "играй", "играй дальше", "включи обратно":
+		return "resume", ""
+	case "выключи песню", "выключи трек", "прекрати музыку", "прекрати воспроизведение":
+		return "stop", ""
+	}
+
+	if slices.Contains(localTrackInfoPhrases, norm) {
+		return "info_track", ""
+	}
+	if slices.Contains(localArtistInfoPhrases, norm) {
+		return "info_artist", ""
+	}
+	// Handle compound questions like "что за песня и кто поет" or "кто поет эту песню сейчас".
+	if !containsAnySubstring(norm, "включи", "поставь", "найди", "поищи", "запусти", "таймер", "будильник", "погод") {
+		hasArtistWord := containsAnySubstring(norm, "исполнител", "кто поет", "кто исполняет", "кто автор", "чья песня", "чей трек", "чья это песня", "чей это трек", "что за группа", "какая группа", "что за артист", "какой артист")
+		hasTrackWord := containsAnySubstring(norm, "что играет", "что сейчас играет", "что за песня", "что за трек", "какая песня", "какой трек", "название песни", "название трека", "как называется песня", "как называется трек", "что звучит")
+		if hasArtistWord {
+			return "info_artist", ""
+		}
+		if hasTrackWord {
+			return "info_track", ""
+		}
+	}
+
+	if strings.HasPrefix(norm, "перемота") || strings.HasPrefix(norm, "мотни") || strings.HasPrefix(norm, "прокрути") ||
+		((strings.HasPrefix(norm, "на ") || strings.HasPrefix(norm, "с ")) &&
+			containsAnySubstring(norm, "секунд", "сек", "минут", "мин", "час", ":")) {
+		if seekSpec := parseSeek(norm); strings.HasPrefix(seekSpec, "seek:") {
+			return "seek", seekSpec
+		}
+	}
+	return "", ""
+}
+
+func containsAnySubstring(s string, subs ...string) bool {
+	for _, sub := range subs {
+		if strings.Contains(s, sub) {
+			return true
+		}
+	}
+	return false
 }
 
 type playableQueueItem struct {
@@ -1353,6 +1468,168 @@ type playableQueueItem struct {
 	DurationMS int64
 }
 
+type localQueueSnapshot struct {
+	kind       string
+	streamID   string
+	item       playableQueueItem
+	fkcTrack   FkCensorTrack
+	paused     bool
+	durationMS int64
+}
+
+func (n *Native) resolveLocalQueueStateLocked(playerState sound.PlaybackState) (localQueueSnapshot, bool) {
+	if playerState.StreamID != "" {
+		if playerState.StreamID == n.scPreparedNext.NextStreamID && n.scPreparedNext.Gen == n.scSessionGen {
+			n.promoteSCPreparedLocked()
+		}
+		if playerState.StreamID == n.audioQueueStreamID && len(n.audioQueue) > 0 && n.audioQueueIndex >= 0 && n.audioQueueIndex < len(n.audioQueue) {
+			item := n.audioQueue[n.audioQueueIndex]
+			return localQueueSnapshot{
+				kind:       "sc",
+				streamID:   n.audioQueueStreamID,
+				item:       item,
+				paused:     strings.EqualFold(playerState.PlayerState, "Paused"),
+				durationMS: item.DurationMS,
+			}, true
+		}
+		if playerState.StreamID == n.fkcStreamID && len(n.fkcQueue) > 0 && n.fkcIndex >= 0 && n.fkcIndex < len(n.fkcQueue) {
+			tr := n.fkcQueue[n.fkcIndex]
+			return localQueueSnapshot{
+				kind:     "fkc",
+				streamID: n.fkcStreamID,
+				fkcTrack: tr,
+				paused:   strings.EqualFold(playerState.PlayerState, "Paused"),
+			}, true
+		}
+		return localQueueSnapshot{}, false
+	}
+
+	if n.scPausedStreamID != "" && !strings.EqualFold(playerState.PlayerState, "Playing") && !strings.EqualFold(playerState.PlayerState, "Buffering") {
+		if n.scPausedStreamID == n.audioQueueStreamID && len(n.audioQueue) > 0 && n.audioQueueIndex >= 0 && n.audioQueueIndex < len(n.audioQueue) {
+			item := n.audioQueue[n.audioQueueIndex]
+			return localQueueSnapshot{
+				kind:       "sc",
+				streamID:   n.audioQueueStreamID,
+				item:       item,
+				paused:     true,
+				durationMS: item.DurationMS,
+			}, true
+		}
+		if n.scPausedStreamID == n.fkcStreamID && len(n.fkcQueue) > 0 && n.fkcIndex >= 0 && n.fkcIndex < len(n.fkcQueue) {
+			tr := n.fkcQueue[n.fkcIndex]
+			return localQueueSnapshot{
+				kind:     "fkc",
+				streamID: n.fkcStreamID,
+				fkcTrack: tr,
+				paused:   true,
+			}, true
+		}
+	}
+	return localQueueSnapshot{}, false
+}
+
+func splitArtistAndTitle(rawTitle, rawArtist string) (string, string) {
+	title := strings.TrimSpace(rawTitle)
+	artist := strings.TrimSpace(rawArtist)
+	for _, sep := range []string{" — ", " – ", " - "} {
+		if left, right, ok := strings.Cut(title, sep); ok {
+			left = strings.TrimSpace(scTrackNumPrefixRegex.ReplaceAllString(strings.TrimSpace(left), ""))
+			right = strings.TrimSpace(right)
+			if left != "" && right != "" {
+				return left, right
+			}
+		}
+	}
+	if strings.EqualFold(artist, title) {
+		artist = ""
+	}
+	return artist, title
+}
+
+func formatLocalAudioInfoAnswer(cmd string, snap localQueueSnapshot) string {
+	var artist, title string
+	if snap.kind == "fkc" {
+		artist = strings.TrimSpace(strings.Join(snap.fkcTrack.Artists, ", "))
+		title = strings.TrimSpace(snap.fkcTrack.Title)
+	} else {
+		artist, title = splitArtistAndTitle(snap.item.Title, snap.item.Subtitle)
+	}
+	if cmd == "info_artist" {
+		switch {
+		case artist != "" && title != "":
+			return fmt.Sprintf("Исполняет %s, трек «%s».", artist, title)
+		case artist != "":
+			return fmt.Sprintf("Исполнитель — %s.", artist)
+		case title != "":
+			return fmt.Sprintf("Сейчас играет «%s», но исполнитель не указан.", title)
+		default:
+			return "Сейчас играет трек с SoundCloud, но его название не указано."
+		}
+	}
+	switch {
+	case artist != "" && title != "":
+		return fmt.Sprintf("Сейчас играет %s — «%s».", artist, title)
+	case title != "":
+		return fmt.Sprintf("Сейчас играет «%s».", title)
+	case artist != "":
+		return fmt.Sprintf("Сейчас играет трек исполнителя %s.", artist)
+	default:
+		return "Сейчас играет трек с SoundCloud."
+	}
+}
+
+func computeSeekTargetMS(seekSpec string, currentMS, durationMS int64) int64 {
+	parts := strings.Split(seekSpec, ":")
+	if len(parts) != 3 {
+		return max(0, currentMS)
+	}
+	sec, err := strconv.ParseInt(parts[2], 10, 64)
+	if err != nil || sec < 0 {
+		return max(0, currentMS)
+	}
+	var target int64
+	switch parts[1] {
+	case "forward":
+		target = currentMS + sec*1000
+	case "rewind":
+		target = currentMS - sec*1000
+	case "to":
+		target = sec * 1000
+	default:
+		target = currentMS
+	}
+	if target < 0 {
+		target = 0
+	}
+	if durationMS > 2000 && target >= durationMS {
+		target = durationMS - 2000
+	}
+	return target
+}
+
+func (n *Native) speakLocalPlaybackAnswer(p *nativeRequest, answer string) {
+	n.mu.Lock()
+	if p.canceled || p.ctx.Err() != nil || n.requests[p.id] != p {
+		n.mu.Unlock()
+		return
+	}
+	p.local = true
+	p.route = "playback"
+	p.ttsID = newID()
+	n.tts[p.ttsID] = p
+	gated := p.gated
+	if n.OnRoute != nil {
+		n.OnRoute(p.id, "playback")
+	}
+	n.mu.Unlock()
+	if gated {
+		_ = n.sendCancel(p.ctx, p.id)
+	}
+	if err := n.reply(p, answer); err != nil {
+		slog.Warn("native_reply_failed", "request", requestTag(p.id), "error", err)
+	}
+}
+
 func (n *Native) maybeStepFkCensor(p *nativeRequest, text string) bool {
 	return n.maybeStepAudioQueue(p, text)
 }
@@ -1361,22 +1638,147 @@ func (n *Native) maybeStepAudioQueue(p *nativeRequest, text string) bool {
 	if n == nil {
 		return false
 	}
-	dirCmd := fkcQueueNavigationCommand(text)
-	if dirCmd == "" {
+	cmd, seekSpec := parseLocalAudioCommand(text)
+	if cmd == "" {
 		return false
 	}
 	playerState := sound.CurrentPlayback(p.ctx)
+
 	n.mu.Lock()
-	if playerState.StreamID != "" && playerState.StreamID == n.audioQueueStreamID && len(n.audioQueue) > 0 {
+	snap, ok := n.resolveLocalQueueStateLocked(playerState)
+	if !ok {
+		n.mu.Unlock()
+		return false
+	}
+	currentOffsetMS := playerState.OffsetMS
+	if !playerState.OffsetKnown || currentOffsetMS < 0 {
+		currentOffsetMS = n.scPausedOffsetMS
+	}
+	if currentOffsetMS < 0 {
+		currentOffsetMS = 0
+	}
+	baseURL := n.fkcBaseURL()
+
+	switch cmd {
+	case "info_track", "info_artist":
+		n.mu.Unlock()
+		answer := formatLocalAudioInfoAnswer(cmd, snap)
+		n.speakLocalPlaybackAnswer(p, answer)
+		slog.Info("audio_queue_info", "request", requestTag(p.id), "kind", cmd, "answer", answer)
+		return true
+
+	case "pause":
+		n.scPausedStreamID = snap.streamID
+		n.scPausedOffsetMS = currentOffsetMS
+		n.scPreparedNext = scPreparedTransition{}
+		p.local = true
+		p.route = "playback"
+		gated := p.gated
+		if n.OnRoute != nil {
+			n.OnRoute(p.id, "playback")
+		}
+		n.mu.Unlock()
+		if err := n.queueSound(p.ctx, p, sound.Request{Command: "pause"}); err != nil {
+			slog.Warn("audio_queue_pause_failed", "request", requestTag(p.id), "error", err)
+			return false
+		}
+		if gated {
+			_ = n.sendCancel(p.ctx, p.id)
+		}
+		if err := n.reply(p, ""); err != nil {
+			slog.Warn("native_reply_failed", "request", requestTag(p.id))
+		}
+		slog.Info("audio_queue_control", "request", requestTag(p.id), "action", "pause", "offset_ms", currentOffsetMS)
+		return true
+
+	case "stop":
+		if snap.kind == "sc" {
+			n.audioQueueStreamID = ""
+		} else {
+			n.fkcStreamID = ""
+		}
+		n.scPreparedNext = scPreparedTransition{}
+		n.scPausedStreamID = ""
+		n.scPausedOffsetMS = 0
+		n.scCloudCleared = false
+		n.scSessionGen++
+		p.local = true
+		p.route = "playback"
+		gated := p.gated
+		if n.OnRoute != nil {
+			n.OnRoute(p.id, "playback")
+		}
+		n.mu.Unlock()
+		if err := n.queueSound(p.ctx, p, sound.Request{Command: "stop"}); err != nil {
+			slog.Warn("audio_queue_stop_failed", "request", requestTag(p.id), "error", err)
+			return false
+		}
+		if gated {
+			_ = n.sendCancel(p.ctx, p.id)
+		}
+		if err := n.reply(p, ""); err != nil {
+			slog.Warn("native_reply_failed", "request", requestTag(p.id))
+		}
+		slog.Info("audio_queue_control", "request", requestTag(p.id), "action", "stop")
+		return true
+
+	case "resume", "restart", "seek":
+		targetOffset := currentOffsetMS
+		if cmd == "restart" {
+			targetOffset = 0
+		} else if cmd == "seek" {
+			targetOffset = computeSeekTargetMS(seekSpec, currentOffsetMS, snap.durationMS)
+		}
+		newStreamID := newID()
+		if snap.kind == "sc" {
+			n.audioQueueStreamID = newStreamID
+			n.scPreparedNext = scPreparedTransition{}
+		} else {
+			n.fkcStreamID = newStreamID
+		}
+		p.local = true
+		p.route = "playback"
+		gated := p.gated
+		if n.OnRoute != nil {
+			n.OnRoute(p.id, "playback")
+		}
+		n.mu.Unlock()
+		var err error
+		if snap.kind == "sc" {
+			err = n.prepareQueueItemPlaybackAtOffset(p, snap.item, newStreamID, targetOffset)
+		} else {
+			err = n.prepareFkCensorPlaybackAtOffset(p, snap.fkcTrack, newStreamID, baseURL, targetOffset)
+		}
+		if err != nil {
+			slog.Warn("audio_queue_control_failed", "request", requestTag(p.id), "action", cmd, "error", err)
+			return false
+		}
+		if gated {
+			_ = n.sendCancel(p.ctx, p.id)
+		}
+		if err := n.reply(p, ""); err != nil {
+			slog.Warn("native_reply_failed", "request", requestTag(p.id))
+		}
+		slog.Info("audio_queue_control", "request", requestTag(p.id), "action", cmd, "offset_ms", targetOffset)
+		return true
+	}
+
+	// "next" or "prev"
+	if snap.kind == "sc" {
 		n.scFailStreak = 0
-		if dirCmd == "next" {
+		n.scPausedStreamID = ""
+		n.scPausedOffsetMS = 0
+		n.scCloudCleared = false
+		if cmd == "next" {
 			n.mu.Unlock()
-			item, streamID, ok := n.nextSoundCloudOrQueueItem(p.ctx, playerState.StreamID)
+			item, streamID, ok := n.nextSoundCloudOrQueueItem(p.ctx, snap.streamID)
 			if !ok {
 				return false
 			}
 			n.mu.Lock()
 			p.local = true
+			p.route = "playback"
+			gated := p.gated
 			if n.OnRoute != nil {
 				n.OnRoute(p.id, "music")
 			}
@@ -1385,11 +1787,13 @@ func (n *Native) maybeStepAudioQueue(p *nativeRequest, text string) bool {
 				slog.Warn("audio_queue_step_failed", "request", requestTag(p.id), "error", err)
 				return false
 			}
-			_ = n.sendCancel(p.ctx, p.id)
+			if gated {
+				_ = n.sendCancel(p.ctx, p.id)
+			}
 			if err := n.reply(p, ""); err != nil {
 				slog.Warn("native_reply_failed", "request", requestTag(p.id))
 			}
-			slog.Info("audio_queue_step", "request", requestTag(p.id), "direction", dirCmd, "track_id", item.TrackID, "title", item.Title, "url", item.URL)
+			slog.Info("audio_queue_step", "request", requestTag(p.id), "direction", cmd, "track_id", item.TrackID, "title", item.Title, "url", item.URL)
 			return true
 		}
 		if len(n.audioQueue) <= 1 {
@@ -1402,6 +1806,8 @@ func (n *Native) maybeStepAudioQueue(p *nativeRequest, text string) bool {
 		n.audioQueueStreamID = streamID
 		n.scPreparedNext = scPreparedTransition{}
 		p.local = true
+		p.route = "playback"
+		gated := p.gated
 		if n.OnRoute != nil {
 			n.OnRoute(p.id, "music")
 		}
@@ -1411,18 +1817,22 @@ func (n *Native) maybeStepAudioQueue(p *nativeRequest, text string) bool {
 			slog.Warn("audio_queue_step_failed", "request", requestTag(p.id), "error", err)
 			return false
 		}
-		_ = n.sendCancel(p.ctx, p.id)
+		if gated {
+			_ = n.sendCancel(p.ctx, p.id)
+		}
 		if err := n.reply(p, ""); err != nil {
 			slog.Warn("native_reply_failed", "request", requestTag(p.id))
 		}
-		slog.Info("audio_queue_step", "request", requestTag(p.id), "direction", dirCmd, "track_id", item.TrackID, "title", item.Title, "url", item.URL)
+		slog.Info("audio_queue_step", "request", requestTag(p.id), "direction", cmd, "track_id", item.TrackID, "title", item.Title, "url", item.URL)
 		return true
 	}
-	if playerState.StreamID == "" || playerState.StreamID != n.fkcStreamID || len(n.fkcQueue) <= 1 {
+
+	// FkCensor queue next/prev
+	if len(n.fkcQueue) <= 1 {
 		n.mu.Unlock()
 		return false
 	}
-	if dirCmd == "next" {
+	if cmd == "next" {
 		n.fkcIndex = (n.fkcIndex + 1) % len(n.fkcQueue)
 	} else {
 		n.fkcIndex = (n.fkcIndex - 1 + len(n.fkcQueue)) % len(n.fkcQueue)
@@ -1430,8 +1840,11 @@ func (n *Native) maybeStepAudioQueue(p *nativeRequest, text string) bool {
 	track := n.fkcQueue[n.fkcIndex]
 	streamID := newID()
 	n.fkcStreamID = streamID
-	baseURL := n.fkcBaseURL()
+	n.scPausedStreamID = ""
+	n.scPausedOffsetMS = 0
 	p.local = true
+	p.route = "playback"
+	gated := p.gated
 	if n.OnRoute != nil {
 		n.OnRoute(p.id, "music")
 	}
@@ -1441,16 +1854,25 @@ func (n *Native) maybeStepAudioQueue(p *nativeRequest, text string) bool {
 		slog.Warn("fkcensor_step_failed", "request", requestTag(p.id), "error", err)
 		return false
 	}
-	_ = n.sendCancel(p.ctx, p.id)
+	if gated {
+		_ = n.sendCancel(p.ctx, p.id)
+	}
 	if err := n.reply(p, ""); err != nil {
 		slog.Warn("native_reply_failed", "request", requestTag(p.id))
 	}
-	slog.Info("fkcensor_queue_step", "request", requestTag(p.id), "direction", dirCmd, "track_id", track.ID, "title", track.DisplayTitle())
+	slog.Info("fkcensor_queue_step", "request", requestTag(p.id), "direction", cmd, "track_id", track.ID, "title", track.DisplayTitle())
 	return true
 }
 
 func (n *Native) prepareQueueItemPlayback(p *nativeRequest, item playableQueueItem, streamID string) error {
-	dir, resolvedStreamID, err := buildAudioPlayDirective(item, streamID)
+	return n.prepareQueueItemPlaybackAtOffset(p, item, streamID, 0)
+}
+
+func (n *Native) prepareQueueItemPlaybackAtOffset(p *nativeRequest, item playableQueueItem, streamID string, offsetMS int64) error {
+	if offsetMS < 0 {
+		offsetMS = 0
+	}
+	dir, resolvedStreamID, err := buildAudioPlayDirectiveAtOffset(item, streamID, offsetMS)
 	if err != nil {
 		return err
 	}
@@ -1462,6 +1884,7 @@ func (n *Native) prepareQueueItemPlayback(p *nativeRequest, item playableQueueIt
 		URL:      item.URL,
 		StreamID: resolvedStreamID,
 		Title:    item.Title,
+		OffsetMS: offsetMS,
 	}
 	n.mu.Lock()
 	defer n.mu.Unlock()
@@ -1471,5 +1894,8 @@ func (n *Native) prepareQueueItemPlayback(p *nativeRequest, item playableQueueIt
 	p.soundRequest = &req
 	p.soundDirective = dir
 	p.soundExtraDirectives = extra
+	n.scPausedStreamID = ""
+	n.scPausedOffsetMS = 0
+	n.scCloudCleared = false
 	return nil
 }
