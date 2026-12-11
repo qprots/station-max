@@ -29,7 +29,7 @@ QUASAR_BIN="/odm/bin/quasar-bridge"
 # 4. Check if standalone quasar-bridge is enabled
 if [ -f "$QUASAR_DIR/enabled" ] && [ -x "$QUASAR_BIN" ]; then
     mkdir -p "$QUASAR_DIR"
-    if ! pgrep -x quasar-bridge >/dev/null 2>&1; then
+    if ! pgrep -f "$QUASAR_BIN" >/dev/null 2>&1 && ! pgrep -x quasar-bridge >/dev/null 2>&1; then
         echo "[$(date '+%Y-%m-%d %H:%M:%S')] Starting Standalone Quasar Bridge..." >> "$QUASAR_DIR/autostart.log"
         if [ -f "$QUASAR_DIR/runtime.env" ]; then
             set -a

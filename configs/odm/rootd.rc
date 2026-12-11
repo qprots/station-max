@@ -1,7 +1,7 @@
 service rootd /odm/bin/rootd
     class main
     user root
-    group root
+    group root shell
     disabled
 
 on property:sys.boot_completed=1
