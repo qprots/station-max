@@ -97,3 +97,8 @@ if [ -x /odm/bin/start-quasar.sh ]; then
     /odm/bin/start-quasar.sh &
 fi
 
+# 9. Launch YaRTC VPN exit daemon if present
+if [ -x /odm/bin/start-yartc.sh ]; then
+    /odm/bin/start-yartc.sh &
+fi
+

@@ -39,6 +39,7 @@ UPDATE_APPS=false
 UPDATE_CONFIGS=false
 UPDATE_BOT=false
 UPDATE_AIRPLAY=false
+UPDATE_YARTC=false
 EXPLICIT_COMPONENT=false
 
 while [[ $# -gt 0 ]]; do
@@ -73,6 +74,11 @@ while [[ $# -gt 0 ]]; do
             EXPLICIT_COMPONENT=true
             shift
             ;;
+        -y|--yartc)
+            UPDATE_YARTC=true
+            EXPLICIT_COMPONENT=true
+            shift
+            ;;
         --all)
             UPDATE_BRIDGE=true
             UPDATE_STATION=true
@@ -80,6 +86,7 @@ while [[ $# -gt 0 ]]; do
             UPDATE_CONFIGS=true
             UPDATE_BOT=true
             UPDATE_AIRPLAY=true
+            UPDATE_YARTC=true
             EXPLICIT_COMPONENT=true
             shift
             ;;
@@ -97,6 +104,7 @@ while [[ $# -gt 0 ]]; do
             echo "  -c, --configs  Update configuration templates (Nginx, DNS, Stream switcher)"
             echo "  -t, --bot      Build and deploy Telegram Control Bot (station-bot)"
             echo "  -p, --airplay  Update and deploy AirPlay 2 stack to Station Max"
+            echo "  -y, --yartc    Build and deploy YaRTC VPN exit to Station Max"
             echo "  --all          Update all components"
             echo "  -h, --help     Show this help message"
             echo ""
@@ -277,6 +285,8 @@ if [ "$UPDATE_STATION" = true ] && [ -n "${STATION_IP}" ]; then
         ssh -p 2222 "root@${STATION_IP}" "cat > /data/local/tmp/fix-enforce.sh" < "${BASE_DIR}/configs/odm/fix-enforce.sh"
         ssh -p 2222 "root@${STATION_IP}" "cat > /data/local/tmp/start-dropbear.sh" < "${BASE_DIR}/configs/odm/start-dropbear.sh"
         ssh -p 2222 "root@${STATION_IP}" "cat > /data/local/tmp/start-airplay2.sh" < "${BASE_DIR}/configs/odm/start-airplay2.sh"
+        ssh -p 2222 "root@${STATION_IP}" "cat > /data/local/tmp/start-yartc.sh" < "${BASE_DIR}/configs/odm/start-yartc.sh"
+        ssh -p 2222 "root@${STATION_IP}" "cat > /data/local/tmp/yartcctl" < "${BASE_DIR}/configs/odm/yartcctl"
         ssh -p 2222 "root@${STATION_IP}" "cat > /data/local/tmp/su" < "${BASE_DIR}/configs/odm/su"
         ssh -p 2222 "root@${STATION_IP}" "cat > /data/local/tmp/start-mediadaemon.sh" < "${BASE_DIR}/configs/odm/start-mediadaemon.sh"
         ssh -p 2222 "root@${STATION_IP}" "cat > /data/local/tmp/adbd-watchdog.sh" < "${BASE_DIR}/configs/odm/adbd-watchdog.sh"
@@ -296,6 +306,8 @@ if [ "$UPDATE_STATION" = true ] && [ -n "${STATION_IP}" ]; then
             cp /data/local/tmp/fix-enforce.sh /odm/bin/fix-enforce.sh
             cp /data/local/tmp/start-dropbear.sh /odm/bin/start-dropbear.sh
             cp /data/local/tmp/start-airplay2.sh /odm/bin/start-airplay2.sh
+            cp /data/local/tmp/start-yartc.sh /odm/bin/start-yartc.sh
+            cp /data/local/tmp/yartcctl /odm/bin/yartcctl
             cp /data/local/tmp/su /odm/bin/su
             cp /data/local/tmp/start-mediadaemon.sh /odm/bin/start-mediadaemon.sh
             cp /data/local/tmp/adbd-watchdog.sh /odm/bin/adbd-watchdog.sh
@@ -482,6 +494,14 @@ if [ "$UPDATE_AIRPLAY" = true ] && [ -n "${STATION_IP}" ]; then
     else
         echo -e "${C_RED}[-] Failed to deploy AirPlay 2 stack!${C_RESET}"
     fi
+fi
+
+# ==============================================================================
+# 7. UPDATE YARTC VPN EXIT
+# ==============================================================================
+if [ "$UPDATE_YARTC" = true ] && [ -n "${STATION_IP}" ]; then
+    echo -e "${C_CYAN}[*] Deploying YaRTC VPN exit to Station Max (${STATION_IP})...${C_RESET}"
+    "${BASE_DIR}/scripts/deploy_yartc.sh" "${STATION_IP}"
 fi
 
 echo ""

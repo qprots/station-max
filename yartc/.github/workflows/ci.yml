@@ -1,0 +1,158 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  server:
+    name: server (station)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+
+      - name: test
+        run: go test -v ./...
+
+      - name: build and package station
+        run: go tool mage -d station package
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: yartc-station
+          path: |
+            station/dist/YARTC-station.yampkg
+            station/dist/YARTC-station.yampkg.sha256
+            station/dist/yartc-station-armv7
+
+  installer:
+    name: installer (windows, linux)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+
+      - name: build installers
+        run: go tool mage -d installer build
+
+      # Runs outside the repository and without Go up to the station prompt,
+      # where the input ends. This proves that the embedded helpers work.
+      - name: smoke test linux binary
+        run: |
+          template="$PWD/internal/cloudsdk/default_template.json"
+          installer="$PWD/installer/dist/YARTC-installer-linux-amd64"
+          mkdir -p "$RUNNER_TEMP/smoke/private" && cd "$RUNNER_TEMP/smoke"
+          echo '{}' > private/dashboard-setup.json
+          echo '{}' > private/exit.json
+          printf '2\n%s\n2\n' "$template" | env PATH=/usr/bin:/bin "$installer" || true
+          test -s private/cloud.json
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: yartc-installer
+          path: installer/dist/*
+          if-no-files-found: error
+
+  installer-windows:
+    name: installer tests (windows)
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+
+      - name: test
+        run: go test -v ./installer
+
+  client:
+    name: client (android)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: ensure android sdk 34
+        run: |
+          SDK="${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
+          yes | "$SDK/cmdline-tools/latest/bin/sdkmanager" --sdk_root="$SDK" \
+            "platforms;android-34" "build-tools;34.0.0" >/dev/null
+
+      - name: cache kotlin and zxing
+        id: tools-cache
+        uses: actions/cache@v4
+        with:
+          path: ${{ runner.temp }}/yartc-tools
+          key: yartc-android-tools-kotlin-2.1.21-zxing-3.5.3
+
+      - name: download kotlin and zxing
+        if: steps.tools-cache.outputs.cache-hit != 'true'
+        run: |
+          mkdir -p "${{ runner.temp }}/yartc-tools"
+          curl -fsSL -o "${{ runner.temp }}/kotlinc.zip" \
+            "https://github.com/JetBrains/kotlin/releases/download/v2.1.21/kotlin-compiler-2.1.21.zip"
+          echo "1ba08a8b45da99339a0601134cc037b54cf85e9bc0edbe76dcbd27c2d684a977  ${{ runner.temp }}/kotlinc.zip" | sha256sum -c -
+          unzip -q -o "${{ runner.temp }}/kotlinc.zip" -d "${{ runner.temp }}/yartc-tools"
+          curl -fsSL -o "${{ runner.temp }}/yartc-tools/core-3.5.3.jar" \
+            "https://repo1.maven.org/maven2/com/google/zxing/core/3.5.3/core-3.5.3.jar"
+          echo "8d8064c1636fdaef7189dd9055c7d59950a8940a12f2293956446ec3c109fd82  ${{ runner.temp }}/yartc-tools/core-3.5.3.jar" | sha256sum -c -
+
+      - name: build android apk
+        env:
+          KOTLIN_HOME: ${{ runner.temp }}/yartc-tools/kotlinc
+          ZXING_JAR: ${{ runner.temp }}/yartc-tools/core-3.5.3.jar
+          YARTC_SIGNING_DIR: ${{ runner.temp }}/signing
+        run: go tool mage -d phone/android build
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: yartc-android
+          path: |
+            phone/android/dist/YARTC-android-arm64.apk
+            phone/android/dist/YARTC-android-arm64.apk.sha256
+
+  release:
+    name: release
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [server, installer, installer-windows, client]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          path: release-assets
+          merge-multiple: true
+
+      - name: create github release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "${GITHUB_REF_NAME}" \
+            release-assets/* \
+            --title "${GITHUB_REF_NAME}" \
+            --generate-notes

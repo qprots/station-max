@@ -1,0 +1,48 @@
+{
+  "defaultProfile": "{7a3c1f52-5b0e-4b59-9a44-0c6f2f6c8789}",
+  "disabledProfileSources": [
+    "Windows.Terminal.Azure",
+    "Windows.Terminal.PowershellCore",
+    "Windows.Terminal.SSH",
+    "Windows.Terminal.VisualStudio",
+    "Windows.Terminal.Wsl"
+  ],
+  "initialCols": 110,
+  "initialRows": 45,
+  "launchMode": "focus",
+  "showTabsInTitlebar": true,
+  "useAcrylicInTabRow": true,
+  "compatibility.enableUnfocusedAcrylic": true,
+  "theme": "YaRTC",
+  "themes": [
+    {
+      "name": "YaRTC",
+      "window": { "applicationTheme": "dark" },
+      "tabRow": { "background": "#00000000", "unfocusedBackground": "#00000000" }
+    }
+  ],
+  "keybindings": [
+    { "id": null, "keys": "f11" },
+    { "id": null, "keys": "alt+enter" },
+    { "id": null, "keys": "ctrl+shift+p" },
+    { "id": null, "keys": "ctrl+shift+t" },
+    { "id": null, "keys": "ctrl+shift+n" }
+  ],
+  "profiles": {
+    "defaults": {
+      "font": { "face": "JetBrains Mono", "size": 11 },
+      "colorScheme": "One Half Dark",
+      "padding": "14",
+      "useAcrylic": true,
+      "opacity": 65,
+      "closeOnExit": "always"
+    },
+    "list": [
+      {
+        "guid": "{7a3c1f52-5b0e-4b59-9a44-0c6f2f6c8789}",
+        "name": "YaRTC",
+        "commandline": "cmd.exe"
+      }
+    ]
+  }
+}

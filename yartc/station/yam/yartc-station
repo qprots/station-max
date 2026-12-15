@@ -1,0 +1,5 @@
+#!/bin/sh
+set -eu
+YAM_ROOT=${YAM_ROOT:-/data/yam}
+export YAM_ROOT
+exec /bin/sh "$YAM_ROOT/share/local.yartc-station/service.sh" "$@"

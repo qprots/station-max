@@ -1,0 +1,113 @@
+name: YaRTC Build & Test
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'yartc/**'
+      - 'configs/odm/start-yartc.sh'
+      - 'configs/odm/yartcctl'
+      - 'scripts/deploy_yartc.sh'
+      - 'scripts/bench_yartc.sh'
+      - '.github/workflows/yartc.yml'
+  pull_request:
+    paths:
+      - 'yartc/**'
+      - 'configs/odm/start-yartc.sh'
+      - 'configs/odm/yartcctl'
+      - 'scripts/deploy_yartc.sh'
+      - 'scripts/bench_yartc.sh'
+      - '.github/workflows/yartc.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  station:
+    name: Station Max (arm64) & Tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: yartc/go.mod
+
+      - name: Shell syntax check
+        run: |
+          sh -n configs/odm/start-yartc.sh configs/odm/yartcctl \
+            scripts/deploy_yartc.sh scripts/bench_yartc.sh scripts/update.sh
+
+      - name: Run Go tests
+        run: |
+          go -C yartc test -count=1 ./...
+          go -C yartc test -tags station_only -count=1 ./...
+
+      - name: Build yartc-station-arm64
+        run: |
+          mkdir -p dist
+          GOOS=linux GOARCH=arm64 CGO_ENABLED=0 go -C yartc build \
+            -tags station_only -trimpath -ldflags="-s -w" \
+            -o "$PWD/dist/yartc-station-arm64" ./station/cmd/yartc-station
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: yartc-station-arm64
+          path: dist/yartc-station-arm64
+          if-no-files-found: error
+
+  android:
+    name: Android Client (arm64 APK)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: yartc/go.mod
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Ensure Android SDK 34
+        run: |
+          SDK="${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
+          yes | "$SDK/cmdline-tools/latest/bin/sdkmanager" --sdk_root="$SDK" \
+            "platforms;android-34" "build-tools;34.0.0" >/dev/null
+
+      - name: Cache Kotlin and ZXing
+        id: tools-cache
+        uses: actions/cache@v4
+        with:
+          path: ${{ runner.temp }}/yartc-tools
+          key: yartc-android-tools-kotlin-2.1.21-zxing-3.5.3
+
+      - name: Download Kotlin and ZXing
+        if: steps.tools-cache.outputs.cache-hit != 'true'
+        run: |
+          mkdir -p "${{ runner.temp }}/yartc-tools"
+          curl -fsSL -o "${{ runner.temp }}/kotlinc.zip" \
+            "https://github.com/JetBrains/kotlin/releases/download/v2.1.21/kotlin-compiler-2.1.21.zip"
+          echo "1ba08a8b45da99339a0601134cc037b54cf85e9bc0edbe76dcbd27c2d684a977  ${{ runner.temp }}/kotlinc.zip" | sha256sum -c -
+          unzip -q -o "${{ runner.temp }}/kotlinc.zip" -d "${{ runner.temp }}/yartc-tools"
+          curl -fsSL -o "${{ runner.temp }}/yartc-tools/core-3.5.3.jar" \
+            "https://repo1.maven.org/maven2/com/google/zxing/core/3.5.3/core-3.5.3.jar"
+          echo "8d8064c1636fdaef7189dd9055c7d59950a8940a12f2293956446ec3c109fd82  ${{ runner.temp }}/yartc-tools/core-3.5.3.jar" | sha256sum -c -
+
+      - name: Build Android APK
+        env:
+          KOTLIN_HOME: ${{ runner.temp }}/yartc-tools/kotlinc
+          ZXING_JAR: ${{ runner.temp }}/yartc-tools/core-3.5.3.jar
+          YARTC_SIGNING_DIR: ${{ runner.temp }}/signing
+          YARTC_APK: ${{ github.workspace }}/dist/YARTC-android-arm64.apk
+        run: |
+          go -C yartc tool mage -d phone/android build
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: YARTC-android-arm64
+          path: dist/YARTC-android-arm64.apk
+          if-no-files-found: error
