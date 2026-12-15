@@ -198,6 +198,11 @@ class ConnectionService : VpnService() {
          }
          state(hint, false, "ERR")
         }
+        line.startsWith("CALL_BACKOFF ") -> {
+         since = 0
+         val dur = line.removePrefix("CALL_BACKOFF ").trim()
+         state("Пауза $dur: релей без Opus, повтор…", false, "WARN")
+        }
         line == "CALL_RECONNECTING" || line == "CALL_CLOSED" -> {
          since = 0
          if (!status.startsWith("Укажите имя") && !status.startsWith("Сервер отклонил") && !status.startsWith("Токен отклонён") && !status.startsWith("Сессия облака")) {

@@ -217,16 +217,28 @@ func runProxy(ctx context.Context, args []string) error {
 		ctx = callapp.WithConfig(ctx, b)
 	}
 	fmt.Println("PROXY_MODE_READY")
+	streak := 0
 	for ctx.Err() == nil {
-		delay := 3 * time.Second
-		if err := callapp.Run(ctx, args); err != nil && ctx.Err() == nil {
+		started := time.Now()
+		err := callapp.Run(ctx, args)
+		if time.Since(started) > 15*time.Second {
+			streak = 0
+		}
+		var delay time.Duration
+		if err != nil && ctx.Err() == nil {
 			fmt.Println("CALL_ERROR", err)
-			if strings.Contains(err.Error(), "authenticated call handshake failed") {
-				delay = 300 * time.Millisecond
-			}
+			streak++
+			delay = reconnectDelay(streak, err)
+		} else {
+			streak = 0
+			delay = 3 * time.Second
 		}
 		if ctx.Err() == nil {
-			fmt.Println("CALL_RECONNECTING")
+			if delay >= 10*time.Second {
+				fmt.Printf("CALL_BACKOFF %s\n", delay.Round(time.Second))
+			} else {
+				fmt.Println("CALL_RECONNECTING")
+			}
 		}
 		select {
 		case <-ctx.Done():
@@ -235,4 +247,25 @@ func runProxy(ctx context.Context, args []string) error {
 		}
 	}
 	return nil
+}
+
+func reconnectDelay(streak int, err error) time.Duration {
+	if err == nil {
+		return 3 * time.Second
+	}
+	msg := err.Error()
+	fastRetryable := strings.Contains(msg, "authenticated call handshake failed") ||
+		strings.Contains(msg, "own call status 488") ||
+		strings.Contains(msg, "own call status 486")
+	if !fastRetryable {
+		return 3 * time.Second
+	}
+	switch {
+	case streak <= 4:
+		return 300 * time.Millisecond
+	case streak <= 6:
+		return 15 * time.Second
+	default:
+		return 60 * time.Second
+	}
 }

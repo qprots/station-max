@@ -11,7 +11,6 @@ import (
 	"net"
 	"os"
 	"strconv"
-	"strings"
 	"time"
 	"yartc/internal/callapp"
 )
@@ -73,16 +72,28 @@ func runVPN(ctx context.Context, name string, args []string) error {
 	engine.Start()
 	defer engine.Stop()
 	fmt.Println("VPN_TUN_READY")
+	streak := 0
 	for ctx.Err() == nil {
-		delay := 3 * time.Second
-		if e = callapp.Run(ctx, args); e != nil && ctx.Err() == nil {
+		started := time.Now()
+		e = callapp.Run(ctx, args)
+		if time.Since(started) > 15*time.Second {
+			streak = 0
+		}
+		var delay time.Duration
+		if e != nil && ctx.Err() == nil {
 			fmt.Println("CALL_ERROR", e)
-			if strings.Contains(e.Error(), "authenticated call handshake failed") {
-				delay = 300 * time.Millisecond
-			}
+			streak++
+			delay = reconnectDelay(streak, e)
+		} else {
+			streak = 0
+			delay = 3 * time.Second
 		}
 		if ctx.Err() == nil {
-			fmt.Println("CALL_RECONNECTING")
+			if delay >= 10*time.Second {
+				fmt.Printf("CALL_BACKOFF %s\n", delay.Round(time.Second))
+			} else {
+				fmt.Println("CALL_RECONNECTING")
+			}
 		}
 		select {
 		case <-ctx.Done():

@@ -35,6 +35,7 @@ type MediaMode string
 
 const (
 	MediaAudio      MediaMode = "audio"
+	MediaPCMU       MediaMode = "pcmu"
 	MediaVideo      MediaMode = "video"
 	MediaAudioVideo MediaMode = "av"
 )
@@ -59,6 +60,8 @@ func DefaultTuning() Tuning {
 func TuningFromEnv() Tuning {
 	t := DefaultTuning()
 	switch strings.ToLower(strings.TrimSpace(os.Getenv("YARTC_MEDIA"))) {
+	case "pcmu":
+		t.Media = MediaPCMU
 	case "video":
 		t.Media = MediaVideo
 	case "av", "audio+video", "both":
@@ -128,6 +131,20 @@ func (m *MediaSpec) usable() bool {
 		len(m.Key) == 30 && m.CryptoTag >= 1
 }
 
+// HasOpus reports whether the media section advertises an Opus rtpmap.
+func (m *MediaSpec) HasOpus() bool {
+	if m == nil {
+		return false
+	}
+	for _, rm := range m.Rtpmaps {
+		_, codec, ok := strings.Cut(rm, " ")
+		if ok && strings.HasPrefix(strings.ToLower(strings.TrimSpace(codec)), "opus/") {
+			return true
+		}
+	}
+	return false
+}
+
 type Remote struct {
 	Address     *net.UDPAddr
 	Key         []byte
@@ -158,6 +175,17 @@ func ParseSDP(s string) (Remote, error) {
 		}
 		if ip != nil && current.Port > 0 && current.Port <= 65535 {
 			current.Address = &net.UDPAddr{IP: ip, Port: current.Port}
+		}
+		if current.Kind == "audio" {
+			for _, rm := range current.Rtpmaps {
+				ptStr, codec, ok := strings.Cut(rm, " ")
+				if ok && strings.HasPrefix(strings.ToLower(strings.TrimSpace(codec)), "opus/") {
+					if pt, err := strconv.Atoi(strings.TrimSpace(ptStr)); err == nil && pt >= 0 && pt <= 127 {
+						current.PayloadType = uint8(pt)
+						break
+					}
+				}
+			}
 		}
 		specs = append(specs, current)
 		current = nil
@@ -381,8 +409,14 @@ func NewWithTuning(localIP string, tuning Tuning) (*Endpoint, error) {
 		return nil, err
 	}
 	var err error
-	if t.Media == MediaAudio || t.Media == MediaAudioVideo {
-		e.audio, err = newMediaLeg(96, 960, t.Pacing)
+	if t.Media == MediaAudio || t.Media == MediaPCMU || t.Media == MediaAudioVideo {
+		pt := uint8(96)
+		step := uint32(960)
+		if t.Media == MediaPCMU {
+			pt = 0
+			step = 160
+		}
+		e.audio, err = newMediaLeg(pt, step, t.Pacing)
 		if err != nil {
 			return nil, err
 		}
@@ -409,7 +443,11 @@ func (e *Endpoint) SDP(tag int, mux bool) string {
 	fmt.Fprintf(&b, "v=0\r\no=- %d 1 IN IP4 %s\r\ns=AliceRTC\r\nc=IN IP4 %s\r\nt=0 0\r\n",
 		time.Now().Unix(), e.ip, e.ip)
 	if e.audio != nil {
-		writeAudioSection(&b, e.audio, "RTP/SAVP", "96", tag, mux)
+		pt := "96"
+		if e.tuning.Media == MediaPCMU {
+			pt = "0"
+		}
+		writeAudioSection(&b, e.audio, "RTP/SAVP", pt, tag, mux)
 	}
 	if e.video != nil {
 		writeVideoSection(&b, e.video, "RTP/SAVP", "98", tag, mux)
@@ -462,8 +500,17 @@ func writeAudioSection(b *strings.Builder, leg *mediaLeg, proto, pt string, tag 
 	if pt == "" {
 		pt = "96"
 	}
-	fmt.Fprintf(b, "m=audio %d %s %s\r\na=rtpmap:%s opus/48000/2\r\na=fmtp:%s useinbandfec=1\r\na=sendrecv\r\na=crypto:%d %s inline:%s\r\n",
-		leg.port(), proto, pt, pt, pt, tag, profile, base64.StdEncoding.EncodeToString(leg.key))
+	switch pt {
+	case "0":
+		fmt.Fprintf(b, "m=audio %d %s 0\r\na=rtpmap:0 PCMU/8000\r\na=sendrecv\r\na=crypto:%d %s inline:%s\r\n",
+			leg.port(), proto, tag, profile, base64.StdEncoding.EncodeToString(leg.key))
+	case "8":
+		fmt.Fprintf(b, "m=audio %d %s 8\r\na=rtpmap:8 PCMA/8000\r\na=sendrecv\r\na=crypto:%d %s inline:%s\r\n",
+			leg.port(), proto, tag, profile, base64.StdEncoding.EncodeToString(leg.key))
+	default:
+		fmt.Fprintf(b, "m=audio %d %s %s\r\na=rtpmap:%s opus/48000/2\r\na=fmtp:%s useinbandfec=1\r\na=sendrecv\r\na=crypto:%d %s inline:%s\r\n",
+			leg.port(), proto, pt, pt, pt, tag, profile, base64.StdEncoding.EncodeToString(leg.key))
+	}
 	if mux {
 		b.WriteString("a=rtcp-mux\r\n")
 	}

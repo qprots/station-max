@@ -234,3 +234,46 @@ func TestFastFailOnTranscodedAudio(t *testing.T) {
 		t.Fatalf("expected fast fail (<1.5s), took %v", elapsed)
 	}
 }
+
+func TestParseSDPPicksOpusOverPCMUFirst(t *testing.T) {
+	sdp := strings.Join([]string{
+		"v=0",
+		"o=- 1 1 IN IP4 37.140.180.171",
+		"s=-",
+		"c=IN IP4 37.140.180.171",
+		"t=0 0",
+		"m=audio 46404 RTP/SAVP 0 8 96 100",
+		"a=rtpmap:0 PCMU/8000",
+		"a=rtpmap:8 PCMA/8000",
+		"a=rtpmap:96 OPUS/48000/2",
+		"a=rtpmap:100 telephone-event/48000",
+		"a=crypto:7 AES_CM_128_HMAC_SHA1_80 inline:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+		"",
+	}, "\r\n")
+	remote, err := ParseSDP(sdp)
+	if err != nil {
+		t.Fatalf("ParseSDP: %v", err)
+	}
+	if remote.Audio == nil || remote.Audio.PayloadType != 96 {
+		t.Fatalf("expected Opus PT 96 even when PCMU 0 is listed first, got %+v", remote.Audio)
+	}
+	ep, err := NewWithTuning("192.168.20.158", Tuning{Media: MediaAudio})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer ep.Close()
+	ans := ep.AnswerSDP(remote)
+	if !strings.Contains(ans, "m=audio ") || !strings.Contains(ans, " RTP/SAVP 96\r\n") {
+		t.Fatalf("AnswerSDP should answer with PT 96, got:\n%s", ans)
+	}
+	if !remote.Audio.HasOpus() {
+		t.Fatal("expected HasOpus() == true")
+	}
+	pcmuOnly, err := ParseSDP(strings.ReplaceAll(sdp, "a=rtpmap:96 OPUS/48000/2\r\n", ""))
+	if err != nil {
+		t.Fatalf("ParseSDP PCMU only: %v", err)
+	}
+	if pcmuOnly.Audio.HasOpus() {
+		t.Fatal("expected HasOpus() == false when only PCMU/PCMA offered")
+	}
+}

@@ -214,6 +214,13 @@ func Run(parent context.Context, args []string) error {
 				continue
 			}
 			exitTuning := exitTuningForOffer(tuning, remote)
+			if exitTuning.Media == callmedia.MediaAudio && (remote.Audio == nil || !remote.Audio.HasOpus()) {
+				if tuning.DebugSDP {
+					fmt.Println("EXIT_CALL_REJECTED no opus codec in offer (488)")
+				}
+				_ = client.Response(message, 488, "Not Acceptable Here", "", nil)
+				continue
+			}
 			ep, e := newEndpoint(exitTuning)
 			if e != nil {
 				return e
