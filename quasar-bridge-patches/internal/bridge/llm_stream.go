@@ -66,6 +66,7 @@ func (c *llmStreamClient) StreamComplete(ctx context.Context, messages []llm.Mes
 	}
 	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set("Accept", "text/event-stream")
+	llm.SetServiceHeaders(req, c.APIKey)
 	if c.APIKey != "" {
 		req.Header.Set("Authorization", "Bearer "+c.APIKey)
 	}
