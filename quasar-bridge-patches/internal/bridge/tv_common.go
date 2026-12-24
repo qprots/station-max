@@ -59,6 +59,7 @@ var (
 	appMediaRegex = regexp.MustCompile(`^(?:(?:включи|открой|запусти|покажи|вруби)(?: приложение)?)? ?(?:медиа)$`)
 	appLazyRegex  = regexp.MustCompile(`^(?:(?:включи|открой|запусти|покажи|вруби)(?: приложение)?)? ?(?:лейзи|лейзи медиа|lazy|lazymedia|lazy media)$`)
 	appHomeRegex  = regexp.MustCompile(`^(?:домой|на главный экран|главный экран|на домашний экран|домашний экран|(?:выйди|вернись|перейди)(?: домой| на главный экран| на домашний экран)|(?:открой|включи|покажи|запусти)(?: главный экран| домашний экран))$`)
+	appLampaRegex = regexp.MustCompile(`^(?:открой|запусти|покажи|вруби)(?: приложение)? (?:лампу|лампа|лампу тв|лампа тв|lampa|lampa tv)$`)
 
 	tvActionPrefixes = []string{
 		"найди", "поищи", "открой", "включи", "поставь", "запусти", "покажи", "вруби",
@@ -107,6 +108,9 @@ func SmartTubeAppCommand(text string) (string, bool) {
 	}
 	if appLazyRegex.MatchString(norm) {
 		return "lazy", true
+	}
+	if appLampaRegex.MatchString(norm) {
+		return "lampa", true
 	}
 
 	return "", false

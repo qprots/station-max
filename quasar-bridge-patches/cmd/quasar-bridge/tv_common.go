@@ -27,6 +27,8 @@ type smartTubeConfig struct {
 	ZonaActivity  string `json:"zona_activity"`
 	LazyActivity  string `json:"lazy_activity"`
 	LazySearchAct string `json:"lazy_search_activity"`
+	LampaPackage  string `json:"lampa_package"`
+	LampaActivity string `json:"lampa_activity"`
 	IntentDelayMS int    `json:"intent_delay_ms"`
 }
 
@@ -51,6 +53,12 @@ func (c *smartTubeConfig) defaults() {
 	}
 	if c.LazySearchAct == "" {
 		c.LazySearchAct = "com.lazycatsoftware.lmd/com.lazycatsoftware.lazymediadeluxe.ui.tv.activities.ActivityTvSearch"
+	}
+	if c.LampaPackage == "" {
+		c.LampaPackage = "top.rootu.lampa"
+	}
+	if c.LampaActivity == "" {
+		c.LampaActivity = "top.rootu.lampa/.MainActivity"
 	}
 	if c.IntentDelayMS <= 0 {
 		c.IntentDelayMS = 600
@@ -515,7 +523,7 @@ func (c *smartTubeControl) getSmartTubePackage(ctx context.Context) string {
 }
 
 func (c *smartTubeControl) allTargetPackages() []string {
-	pkgs := []string{c.cfg.ZonaPackage, c.cfg.LazyPackage}
+	pkgs := []string{c.cfg.ZonaPackage, c.cfg.LazyPackage, c.cfg.LampaPackage}
 	c.mu.RLock()
 	detected := c.detectedSTPkg
 	c.mu.RUnlock()
@@ -711,6 +719,17 @@ func (c *smartTubeControl) LaunchApp(ctx context.Context, app string) (string, e
 		c.mu.Unlock()
 		answer = "Открываю LazyMedia."
 		activity = c.cfg.LazyActivity
+
+	case "lampa":
+		c.PauseBackground()
+		c.mu.Lock()
+		c.state = 2 // active on screen
+		c.lastPlaying = time.Now()
+		c.activePackage = c.cfg.LampaPackage
+		c.mediaTitle = ""
+		c.mu.Unlock()
+		answer = "Открываю LAMPA."
+		activity = c.cfg.LampaActivity
 
 	default:
 		return "", fmt.Errorf("unknown app: %s", app)
@@ -1131,6 +1150,8 @@ func (c *smartTubeControl) ControlMedia(ctx context.Context, action string) (str
 			appName = "Зоне"
 		} else if pkg == c.cfg.LazyPackage {
 			appName = "LazyMedia"
+		} else if pkg == c.cfg.LampaPackage {
+			appName = "LAMPA"
 		}
 		if title != "" {
 			stText := "играет"
