@@ -1280,3 +1280,80 @@ func TestNativeSoundCloudVoiceCommandsAndTrackInfo(t *testing.T) {
 		t.Fatalf("expected query after stop to forward upstream, got speech=%q up=%v", speech, upTexts)
 	}
 }
+
+func audioPlayResponseForTest(t *testing.T, title, subtitle string) *response.TAliceResponseProto {
+	t.Helper()
+	payload, err := structpb.NewStruct(map[string]any{
+		"stream":   map[string]any{"id": "1", "url": "https://yandex.net/test.mp3", "format": "MP3"},
+		"metadata": map[string]any{"title": title, "subtitle": subtitle},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return &response.TAliceResponseProto{
+		Response: &response.TAliceResponseProto_TResponse{
+			Directives: []*directives.TDirective{{
+				Type:        "client_action",
+				Name:        "audio_play",
+				PayloadType: &directives.TDirective_Payload{Payload: payload},
+			}},
+		},
+	}
+}
+
+func TestAudioPlayMismatchTranslitArtist(t *testing.T) {
+	cases := []struct {
+		name     string
+		query    string
+		title    string
+		subtitle string
+		want     bool
+	}{
+		{"artist_only_michael_jackson", "Включи Майкла Джексона", "Billie Jean", "Michael Jackson", false},
+		{"artist_and_track_thriller", `Включи "Thriller" от Майкла Джексона`, "Thriller", "Michael Jackson", false},
+		{"latin_artist_only", "Включи Michael Jackson", "Beat It", "Michael Jackson", false},
+		{"artist_selena_gomez", "Включи Селену Гомес", "Wolves", "Selena Gomez", false},
+		{"artist_rihanna", "Включи Рианну", "Umbrella", "Rihanna", false},
+		{"artist_taylor_swift", "Включи Тейлор Свифт", "Shake It Off", "Taylor Swift", false},
+		{"artist_weeknd", "Включи Уикнд", "Blinding Lights", "The Weeknd", false},
+		{"wrong_track_lumen", `Включи Lumen "Государство"`, "Sid & Nancy", "Lumen", true},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			got, _, _, _ := audioPlayQueryMismatchCheck(tc.query, audioPlayResponseForTest(t, tc.title, tc.subtitle))
+			if got != tc.want {
+				t.Fatalf("shouldCheck=%v, want %v (query=%q title=%q subtitle=%q)", got, tc.want, tc.query, tc.title, tc.subtitle)
+			}
+		})
+	}
+}
+
+func TestTranslitConsonantKeyMatchesNames(t *testing.T) {
+	pairs := [][2]string{
+		{"майкла", "michael"},
+		{"джексона", "jackson"},
+		{"триллер", "thriller"},
+		{"эминем", "eminem"},
+		{"адель", "adele"},
+		{"билли", "billie"},
+		{"гомес", "gomez"},
+		{"селена", "selena"},
+		{"рианна", "rihanna"},
+		{"коллинз", "collins"},
+		{"свифт", "swift"},
+		{"уильямс", "williams"},
+		{"уитни", "whitney"},
+		{"гарри", "harry"},
+		{"джордж", "george"},
+		{"цукерберг", "zuckerberg"},
+		{"бейонсе", "beyonce"},
+		{"моргенштерн", "morgenstern"},
+		{"айлиш", "eilish"},
+		{"гослинг", "gosling"},
+	}
+	for _, p := range pairs {
+		if k1, k2 := consonantKey(p[0]), consonantKey(p[1]); !consonantKeysNear(k1, k2) {
+			t.Errorf("consonantKey(%q)=%q, consonantKey(%q)=%q; want near", p[0], k1, p[1], k2)
+		}
+	}
+}

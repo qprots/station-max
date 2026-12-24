@@ -1231,7 +1231,7 @@ func stripMusicQueryPrefixes(raw string) (string, bool) {
 		"хочу": true, "послушать": true, "песню": true, "песня": true,
 		"песни": true, "трек": true, "треки": true, "музыку": true, "музыка": true,
 		"исполнителя": true, "группу": true, "группы": true, "артиста": true,
-		"альбом": true,
+		"альбом": true, "от": true, "feat": true, "ft": true,
 	}
 	var kept []string
 	for _, w := range words {
