@@ -641,6 +641,8 @@ ssh -p 2222 root@<STATION_IP> 'chmod 755 /odm/bin/station-panel /odm/bin/start-p
 
 ## 14. LED-экран, кольцо и анимации (`station-ledd`)
 
+> **Источник анимации Шарлотты:** чиби-анимации и связанные LED-рендеры (`station-ledd`) взяты из открытого проекта **[lumen-rsg/station-unbounded](https://github.com/lumen-rsg/station-unbounded)**. Автор проекта — **lumina labs** ([@lumen-rsg](https://github.com/lumen-rsg)). Спасибо автору за исходную реализацию LED-демона и анимаций Шарлотты; в этом репозитории она адаптирована под станцию Max без установки отдельного ассистента.
+
 `station-ledd` — статический ARM64-демон (C, musl), который полностью управляет LED-экранном станции:
 
 * `/dev/graphics/fb4` — матрица 25×16;
@@ -966,7 +968,7 @@ YouTube и SoundCloud маршрутизируются через WireGuard-ин
 | **Zona TV** | Каталог фильмов и сериалов для Android TV | [mobi.zona](https://w1.zona.pub/) (Стороннее ПО) | Freeware |
 | **LazyMedia Deluxe** | Каталог и агрегатор медиаконтента для Android TV | [LazyCat Software](https://lazymedia.su/) (Стороннее ПО) | Freeware |
 | **LAMPA** | Открытый медиаплеер/каталог для Android TV (APK в `apps/`) | [top.rootu.lampa](https://github.com/rootu/LAMPA) | Open Source |
-| **station-ledd / station-roomcal / station-su** | LED-экран и анимации, коррекция звука SY6045S, overlay/su-утилиты | [lumen-rsg/station-unbounded](https://github.com/lumen-rsg/station-unbounded) (адаптация и доработка) | Open Source |
+| **station-ledd / station-roomcal / station-su** | LED-экран и **анимация Шарлотты**, коррекция звука SY6045S, overlay/su-утилиты | [lumen-rsg/station-unbounded](https://github.com/lumen-rsg/station-unbounded) — автор **lumina labs** ([@lumen-rsg](https://github.com/lumen-rsg)), адаптация и доработка | Open Source |
 | **Station Panel / station-audio-share / station-blehid / station-hdmi / router-fakequasar** | Веб-панель, общий захват микрофона, BLE-HID мост, HDMI-хелпер, роутерный sync/OTA-block сервер | Авторская разработка в рамках проекта | MIT |
 
 ### 24.4 Проприетарные компоненты, сертификаты и прошивки
