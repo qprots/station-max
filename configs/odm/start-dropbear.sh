@@ -79,12 +79,24 @@ if [ ! -f "$SU_KEY" ]; then
     chmod 600 "$SU_KEY"
 fi
 
+# Ensure id_su public key is authorized from loopback (for /odm/bin/su)
+SU_PUB="$($DBK -y -f "$SU_KEY" 2>/dev/null | grep '^ssh-')"
+if [ -n "$SU_PUB" ] && ! grep -q "$(echo "$SU_PUB" | awk '{print $2}')" /data/dropbear/.ssh/authorized_keys 2>/dev/null; then
+    echo "from=\"127.0.0.1\" $SU_PUB" >> /data/dropbear/.ssh/authorized_keys
+    chmod 600 /data/dropbear/.ssh/authorized_keys
+fi
+
 # 5. Standard Android PATH
 export PATH=/sbin:/system/sbin:/system/bin:/system/xbin:/vendor/bin:/vendor/xbin:/odm/bin:/data/local/tmp:$PATH
 
+# 5b. Apply shared microphone (PDM/TDM/loopback) for stock Alice and local capture clients
+if [ -x /odm/bin/audio-share-init.sh ]; then
+    /odm/bin/audio-share-init.sh
+fi
+
 # 6. Start dropbear daemon on port 2222 if not already running
 if ! pgrep -f "dropbear.*2222" > /dev/null; then
-    "$DBB" -e -r "$HK_ED25519" -r "$HK_RSA" -p 2222 -E 2>>/data/dropbear/dropbear.log &
+    "$DBB" -e -s -g -j -k -r "$HK_ED25519" -r "$HK_RSA" -p 2222 -E 2>>/data/dropbear/dropbear.log &
 fi
 
 # 7. Launch AirPlay 2 daemon if present
@@ -97,8 +109,36 @@ if [ -x /odm/bin/start-quasar.sh ]; then
     /odm/bin/start-quasar.sh &
 fi
 
-# 9. Launch YaRTC VPN exit daemon if present
+
+# 8a. Prepare ServicesIosdk volume/LED plugin for the selected LED display mode
+if [ -x /data/adb/post-boot.d/05-sdk-patch.sh ]; then
+    /data/adb/post-boot.d/05-sdk-patch.sh
+fi
+
+# 8b. Station LED matrix/ring daemon (station-ledd)
+if [ -x /data/adb/post-boot.d/10-ledd.sh ]; then
+    /data/adb/post-boot.d/10-ledd.sh
+fi
+
+# 9. Launch Station Max Web Panel if present
+if [ -x /odm/bin/start-panel.sh ]; then
+    /odm/bin/start-panel.sh &
+fi
+
+# 10. Apply saved Station RoomCal hardware DSP settings (SY6045S)
+if [ -x /data/adb/bin/station-roomcal ]; then
+    /data/adb/bin/station-roomcal --apply-saved >/dev/null 2>&1 || true
+fi
+
+# 11. Quasar BLE-HID bridge for Xiaomi RC remote
+if [ -x /data/adb/bin/start-blehid.sh ]; then
+    /data/adb/bin/start-blehid.sh
+fi
+
+# Audio-share shim diagnostic log
+: > /data/local/tmp/pdm_shim.log 2>/dev/null; chmod 666 /data/local/tmp/pdm_shim.log 2>/dev/null
+
+# 12. Launch YaRTC VPN exit daemon if present (optional, guarded)
 if [ -x /odm/bin/start-yartc.sh ]; then
     /odm/bin/start-yartc.sh &
 fi
-

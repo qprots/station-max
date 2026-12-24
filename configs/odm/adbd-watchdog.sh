@@ -40,10 +40,22 @@ settings put global adb_enabled 1 2>/dev/null
 setprop service.adb.tcp.port 5555
 apply_default_led_brightness
 
+ota_guard() {
+    # OTA block is enforced by fakequasar on the router (DNS quasar.yandex.net -> 10.15.11.2
+    # + check_updates/allow_update/ota paths blocked) and by wiping OTA offer/cache here.
+    # Do NOT reject updater UID 10034 network: yaosstore installs run through the same
+    # com.yandex.launcher.updaterapp package (CDN app-store.dialogs.yandex.net).
+    rm -f /cache/ota_package/* /data/ota_package/* /cache/update_*.zip /bkupgrade/update_*.img 2>/dev/null
+    rm -f /data/data/com.yandex.launcher.updaterapp/shared_prefs/rom_update.xml 2>/dev/null
+    rm -f /data/data/com.yandex.launcher.updaterapp/shared_prefs/downloads.xml 2>/dev/null
+}
+
 LAST_SDK_PID=""
 LED_REAPPLY_TICKS=0
 
 while true; do
+    ota_guard
+
     # Guarantee SELinux Permissive
     if [ "$(cat /sys/fs/selinux/enforce 2>/dev/null)" != "0" ]; then
         echo 0 > /sys/fs/selinux/enforce 2>/dev/null
@@ -62,7 +74,7 @@ while true; do
 
     # Check if adbd is actively listening on TCP port 5555 (15B3 in hex, state 0A = LISTEN)
     if ! grep -qi ":15B3 .* 0A" /proc/net/tcp6 2>/dev/null && ! grep -qi ":15B3 .* 0A" /proc/net/tcp 2>/dev/null; then
-        echo "adbd-watchdog: port 5555 not listening, restarting adbd" >> /data/local/tmp/rootd.log
+        echo "adbd-watchdog: port 5555 not listening, restarting adbd" >> /data/root/rootd.log
         setprop service.adb.tcp.port 5555
         pkill -9 -f /system/bin/adbd 2>/dev/null
         sleep 1
@@ -74,9 +86,9 @@ while true; do
     # Guarantee MediaDaemon is running on port 4545
     if ! pgrep -f MediaDaemon >/dev/null 2>&1; then
         if command -v toybox >/dev/null 2>&1; then
-            toybox setsid app_process -Djava.class.path=/odm/bin/mediaseeker.dex /odm/bin MediaDaemon </dev/null >/data/local/tmp/mediadaemon.log 2>&1 &
+            toybox setsid app_process -Djava.class.path=/odm/bin/mediaseeker.dex /odm/bin MediaDaemon </dev/null >/data/root/mediadaemon.log 2>&1 &
         else
-            setsid app_process -Djava.class.path=/odm/bin/mediaseeker.dex /odm/bin MediaDaemon </dev/null >/data/local/tmp/mediadaemon.log 2>&1 &
+            setsid app_process -Djava.class.path=/odm/bin/mediaseeker.dex /odm/bin MediaDaemon </dev/null >/data/root/mediadaemon.log 2>&1 &
         fi
     fi
 
