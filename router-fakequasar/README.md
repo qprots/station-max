@@ -40,7 +40,7 @@ GOOS=linux GOARCH=arm64 CGO_ENABLED=0 go build -trimpath -ldflags='-s -w' -o fak
 /opt/etc/init.d/S99fakequasar start
 ```
 
-Адреса `10.15.11.2` (алиас на br0) и исключение NAT для станции `10.15.11.81` заданы в
+Адреса `<ROUTER_IP>` (алиас на br0) и исключение NAT для станции `<STATION_IP>` заданы в
 `main.go`; при другой сети поправьте их перед сборкой.
 
 ## API

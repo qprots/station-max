@@ -10,7 +10,7 @@
 > [!TIP]
 > 💬 **Telegram-сообщество проекта:** Помощь в установке, обсуждение рута, свежие прошивки и модули для Станции Макс — присоединяйтесь: **[t.me/YaMaxR00t](https://t.me/YaMaxR00t)** (@YaMaxR00t)
 
-Готовый автономный комплекс для превращения **Яндекс Станции Макс** в открытую мультимедийную систему на Android TV с постоянным Root-доступом, SSH (порт 2222), **музыкой без цензуры (FkCensorData + автоматический fallback на SoundCloud)**, голосовым управлением **SmartTube** (YouTube без рекламы), каталогами **Zona**, **LazyMedia Deluxe**, AirPlay 2, Spotify Connect и мгновенным переключением потоков.
+Готовый автономный комплекс для превращения **Яндекс Станции Макс** в открытую мультимедийную систему на Android TV с постоянным Root-доступом, SSH (порт 2222), **музыкой без цензуры (FkCensorData + автоматический fallback на SoundCloud)**, голосовым управлением **SmartTube** (YouTube без рекламы), каталогами **Zona**, **LazyMedia Deluxe**, **LAMPA**, AirPlay 2, Spotify Connect, **веб-панелью управления**, **LED-экраном с анимациями**, **BLE-пультом Xiaomi RC**, **калибровкой звука SY6045S**, **HDMI-звуком** и мгновенным переключением потоков.
 
 ---
 
@@ -19,23 +19,29 @@
 * 🎵 **Музыка без цензуры и fallback на SoundCloud:** Полный обход ограничений Яндекс Музыки прямо на уровне голосового моста:
   * **Цензуры больше нет ([`F_ckCensor`](https://github.com/S4YN3X/F_ckCensor) / [`FkCensorData`](https://github.com/fcensor-data/FkCensorData)):** Мост использует наработки проекта [`F_ckCensor`](https://github.com/S4YN3X/F_ckCensor), синхронизируется с открытой базой [`FkCensorData`](https://github.com/fcensor-data/FkCensorData) (2300+ треков) и в реальном времени подменяет зацензуренные, заблокированные и удалённые треки/альбомы на оригинальные версии через локальный HTTP-прокси `/fkc-audio/` (MP3 / FLAC / AAC).
   * **Автоматический fallback на SoundCloud:** Если трека нет ни в Яндекс Музыке, ни в базе `FkCensorData` (Алиса отказала, вернула пустой поиск `open_search`, либо Яндекс подставил *другой* трек вместо запрошенного — срабатывает проверка совпадения названия/артиста), мост автоматически находит нужный трек на **SoundCloud** и запускает поток через `/sc-audio/` (progressive MP3 / fMP4 HLS).
-  * **Прямой запуск и очередь:** Голосовая команда *«Алиса, включи на саундклауде ...»* сразу ищет трек на SoundCloud, а команды *«дальше»* / *«следующий трек»* и *«назад»* / *«предыдущий трек»* листают найденную очередь.
+  * **Прямой запуск и очередь:** Голосовая команда *«Алиса, включи на саундклауде ...»* сразу ищет трек на SoundCloud, а команды *«дальше»* / *«следующий трек»* и *«назад»* / *«предыдущий трек»* листают найденную очередь. Поиск и проверка несоответствия понимают транслитерацию имён (например, «Майкла Джексона» ↔ Michael Jackson) и не подменяют корректный ответ Яндекса кликбейтом.
 * 🔓 **Полноценный Root и персистентность:** Снятие ограничений через уязвимость видеоядра Mali GPU (`esc-flip`), постоянный Root-демон `rootd` и Dropbear SSH (порт 2222), автоматически стартующие при перезагрузке колонки.
 * 🛡️ **100% безопасность dm-verity:** Никаких опасных правок в `/system`, `/vendor` или `/boot`. Все модификации изолированы в свободном разделе `/odm` и `/data`.
 * 📺 **SmartTube Voice Bridge:** Мгновенный отклик на голосовые команды плеера (< 70 мс) на чистом Go:
   * **Zero TTS:** Быстрые команды («пауза», «продолжи», «дальше», «назад», «домой») выполняются абсолютно беззвучно без навязчивых реплик Алисы.
   * **Плавный старт видео:** При команде *«Включи на ютубе ...»* Алиса сначала проговаривает фразу, и только затем запускается воспроизведение.
-* 🎬 **Каталоги фильмов и сериалов:** Голосовой запуск **Zona TV** (*«открой зону»*) и **LazyMedia Deluxe** (*«открой медиа»*).
+* 🎬 **Каталоги фильмов и сериалов:** Голосовой запуск **Zona TV** (*«открой зону»*), **LazyMedia Deluxe** (*«открой медиа»*) и **LAMPA** (*«открой лампу» / «запусти LAMPA»*; команда *«включи лампу»* остаётся для умного дома).
 * 🔄 **Однокнопочный переключатель потоков (`station-stream`):** Мгновенный переход между Quasar Bridge и официальным облаком Яндекса без перезагрузки колонки.
 * ⚡ **Автономный мост прямо на Станции (Standalone On-Device):** Возможность запуска Quasar Bridge непосредственно на ARM64-процессоре Станции Макс без внешнего сервера (`./scripts/deploy_standalone.sh`). Подробное руководство см. в [QUASAR_GUIDE.md](QUASAR_GUIDE.md).
 * 📊 **Кастомный Neofetch Станции Макс:** Системная утилита в `/odm/bin/neofetch` со стилизованной ASCII-графикой Станции Макс, часами реального времени и выводом характеристик (SoC Amlogic S905X2, GPU Mali-G31 MP2, YaOS_X / Android 9).
 * 🧠 **Модульная нейросетевая подсистема (Multi-LLM & Горячие промты):** Полная независимость от конкретного провайдера нейросетей. Подключение любых моделей через OpenAI-совместимый API (Grok, ChatGPT, Claude, Gemini, DeepSeek, локальные Ollama / vLLM):
   * **Режим умного ассистента (*«Алиса, подскажи ...»*):** Структурированные ответы с поддержкой follow-up диалога (кольцо станции продолжает слушать уточнения).
   * **Режим альтернативной персоны (*«Алиса, слышь ...»*):** Дерзкий, саркастичный собеседник (по умолчанию настроен на Grok-4.5 roast persona).
+  * **OpenCode Go / кастомные OpenAI-совместимые endpoint’ы:** Для OpenCode Go (`/inference/go/v1`) мост и панель отправляют `User-Agent` и `x-opencode-session`; поддерживаются `chat_parameters` (например `reasoning_effort: none`) и раздельные лимиты токенов для ассистента и персоны.
   * **Горячая смена системных промтов:** Промты вынесены в отдельные текстовые файлы (`configs/quasar-bridge/prompts/`), которые перечитываются на каждый запрос без перезапуска моста.
   * **Детекция шепота и адаптивный TTS:** Мост определяет, когда пользователь говорит шепотом, и автоматически переключает синтез речи в режим шепота (`whisper`) либо нужную эмоцию (`evil`, `neutral`).
 * 🎵 **AirPlay 2 и Spotify Connect:** Полноценный нативный ресивер **Apple AirPlay 2** (`shairport-sync` 5.6.2 + `nqptp` 1.2.9 PTP multiroom sync, Android NSD mDNS, двухсторонний мост громкости) и фоновый демон `librespot`.
 * 🎧 **Голосовое управление Spotify TV:** Host-side контроллер ([`spotify/`](spotify/README.md)) приглушает Spotify на время прослушивания и ответа ассистента, возобновляет музыку только если паузу поставил он сам и пользователь не сказал «выключи», и исполняет команды «пауза / продолжи / следующий / предыдущий / включи в Spotify …» без путаницы с Яндекс Музыкой.
+* 🖥️ **Веб-панель управления (`station-panel`):** Автономная панель на Go (`http://<STATION_IP>:8080`) с входом по паролю (логин `admin`, пароль по умолчанию `alisa` — смените после первого входа). Разделы «Обзор/Ресурсы», «Пульт», «Пульт Bluetooth», «Приложения», «Поток», «LED-экран», «Звук через HDMI», «Коррекция звука», «LLM и API», «Конфиг моста», «Промпты», «Логи», «Система» и JSON API для автоматизации.
+* 💡 **LED-экран, кольцо и анимации (`station-ledd`):** Собственный статический ARM64-демон для матрицы 25×16 (`fb4`), 72-светодиодного кольца (`fb5`), автояркости по датчику LTR-308ALS, VU-метра через ALSA loopback, часов (классические / аквариум / перекидные / погода), бегущего текста, уведомлений и анимаций «слушает / думает / говорит» поверх голосовых фаз штатной Алисы (без установленного голосового ассистента).
+* 🎛️ **Пульт Xiaomi RC по BLE-HID (`station-blehid`):** GATT-мост без сопряжения Android: сканирование HID-сервиса `0x1812`, инъекция клавиш через `InputManager`, подавление окна SMP-сопряжения, настраиваемая карта кнопок, watchdog перезапуска BLE-сканирования и уровень заряда пульта (Battery Level `0x2A19`) в панели.
+* 🔊 **Общий микрофон и звук:** LD_PRELOAD-шим `pdm_shim` для одновременного захвата микрофона несколькими `AudioRecord`-клиентами, патч `ServicesIosdk` (приватный mmap LED-фреймбуферов) для сохранения `VolumeCapability`/громкости в LED-режиме, HDMI-роутинг через `HdmiCtl`, аппаратная 7-полосная коррекция динамиков Silergy SY6045S (`station-roomcal`) с калибровкой по 7 микрофонам из веб-панели.
+* 🛰️ **Fakequasar на роутере (Go):** Локальный sync/OTA-block сервер для Keenetic/Entware: отдаёт станции Max локальный sync (`ws://127.0.0.1:8443/uni.ws`), блокирует OTA-пути и умеет переключать режим `bridge`/`yandex` по admin-API с токеном (используется веб-панелью).
 * 🤖 **Telegram Control Bot (`station-bot`):** Полноценное дистанционное управление Станцией Макс и Quasar Bridge через Telegram: статус устройства, регулировка громкости и эквалайзера, переключение потоков (Bridge/Яндекс), управление LED-экраном, контроль ТВ-плееров (SmartTube/Zona/LazyMedia), просмотр и переключение моделей LLM на лету.
 * 🌐 **YaRTC VPN Exit:** Превращение Станции Макс в персональный VPN/SOCKS5-выход для Android-телефона через звонок Алисы (~13–18 Мбит/с без правки `/system`; 1 станция = 1 активное устройство одновременно). Подробнее — в [YARTC.md](YARTC.md).
 
@@ -113,7 +119,8 @@ station_max/
 ├── apps/                               # Проверенные APK для Android TV
 │   ├── SmartTube_beta_32.70_arm64-v8a.apk
 │   ├── zona_3.0.77.apk
-│   └── lazycatsoftware.lmd-3.470.apk
+│   ├── lazycatsoftware.lmd-3.470.apk
+│   └── lampa_v1.14.1.apk               # LAMPA (top.rootu.lampa)
 ├── binaries/                           # Нативные бинарники arm64
 │   ├── airplay2/                       # Бинарники AirPlay 2 (ya-shairport, ya-nqptp, ...)
 │   ├── permissive                      # Эксплойт Mali GPU (esc-flip)
@@ -129,8 +136,10 @@ station_max/
 │   ├── nginx/real_sync_info.json       # Ответ синхронизации с авто-включением ADB
 │   ├── odm/                            # Скрипты автозапуска и сервисы для /odm
 │   │   ├── fix-enforce.sh
-│   │   ├── start-dropbear.sh
+│   │   ├── start-dropbear.sh           # + audio-share, SDK patch, ledd, panel, roomcal, BLE
 │   │   ├── start-airplay2.sh
+│   │   ├── start-quasar.sh
+│   │   ├── adbd-watchdog.sh            # + ota_guard и логи /data/root
 │   │   ├── su
 │   │   ├── enforce-watchdog.sh
 │   │   ├── rootd.rc
@@ -150,7 +159,38 @@ station_max/
 │       └── station-bot.service         # Systemd unit для автозапуска бота
 ├── quasar-bridge-patches/              # Исходники расширений Quasar Bridge (Go)
 │   ├── cmd/quasar-bridge/
-│   └── internal/bridge/
+│   ├── internal/bridge/                # SoundCloud, LAMPA, TTS pacing, промты, FkCensor...
+│   └── internal/llm/                   # OpenCode/OpenAI клиент с service headers
+├── station-panel/                      # Веб-панель управления (Go, :8080)
+│   ├── main.go, index.html, *.go       # API, UI, метрики, LED, BLE, roomcal, HDMI, погода
+│   ├── start-panel.sh
+│   └── station-panel-arm64             # Готовый ARM64-бинарник
+├── station-ledd/                       # LED-матрица/кольцо/VU/часы/анимации (C, ARM64)
+│   ├── include/, src/, build.sh
+│   ├── station-ledd                    # Готовый статический бинарник
+│   ├── 10-ledd.sh
+│   ├── 05-sdk-patch.sh
+│   └── patch-servicesiosdk.py          # Патчер ServicesIosdk.apk (без изменения /system)
+├── station-blehid/                     # BLE-HID мост Xiaomi RC
+│   ├── BleHidDaemon.java, blehiddaemon.dex
+│   └── start-blehid.sh
+├── station-audio-share/                # Общий захват микрофона (PDM/TDM/loopback)
+│   ├── pdm_shim.c, libpdm_shim.so
+│   ├── audio_policy_configuration.xml
+│   ├── audio_hal_wrap.sh, audio-share-init.sh
+├── station-hdmi/                       # HDMI-звук
+│   ├── HdmiCtl.java, hdmictl.dex
+├── station-roomcal/                    # Калибровка SY6045S и sweep-плеер
+│   ├── station_roomcal.c, station-roomcal
+│   ├── 20-roomcal.sh
+│   └── sweepplayer/{SweepPlayer.java,sweepplayer.dex}
+├── station-su/                         # Экспериментальный su/overlay (отключён)
+├── router-fakequasar/                  # Sync/OTA-block сервер для роутера (Go)
+│   ├── main.go, go.mod, sync.json
+│   ├── S99fakequasar
+│   ├── fakequasar-arm64
+│   └── README.md                       # Сборка/установка; сертификаты и CA не входят
+├── ssh/README.md                       # Как сгенерировать свой SSH-ключ (ключи не коммитятся)
 ├── station-bot/                        # Telegram Control Bot на чистом Go
 │   ├── main.go                         # Точка входа, флаги (-env, -check)
 │   ├── config.go                       # Парсер .env и валидация
@@ -555,7 +595,308 @@ station-stream yandex <STATION_IP>
 
 ---
 
-## 13. Диагностика и решение проблем
+## 13. Веб-панель управления (`station-panel`)
+
+Автономная веб-панель на Go работает прямо на станции и управляет всеми новыми сервисами.
+
+* **URL:** `http://<STATION_IP>:8080`
+* **Логин:** `admin`
+* **Пароль по умолчанию:** `alisa` (задаётся в `station-panel/main.go`; смените его в разделе «Система → Пароль веб-панели» после первого входа)
+* **Сессии:** cookie на 24 часа, с галочкой «Запомнить меня на этом устройстве» — 180 дней; хранятся в `/data/station-panel/sessions.json`. Для `curl` также поддерживается HTTP Basic (`admin:<password>`).
+* **Файлы:** исходники и готовый бинарник — в `station-panel/`, скрипт запуска — `station-panel/start-panel.sh`, данные — `/data/station-panel/` (`config.json`, `sessions.json`, `weather.json`, `led_auto`), лог — `/data/station-panel/panel.log`.
+
+### Сборка и установка
+
+```bash
+cd station-panel
+GOOS=linux GOARCH=arm64 CGO_ENABLED=0 go build -trimpath -ldflags='-s -w' -o station-panel-arm64 .
+
+scp -P 2222 station-panel-arm64 root@<STATION_IP>:/odm/bin/station-panel
+scp -P 2222 start-panel.sh root@<STATION_IP>:/odm/bin/start-panel.sh
+ssh -p 2222 root@<STATION_IP> 'chmod 755 /odm/bin/station-panel /odm/bin/start-panel.sh && mkdir -p /data/station-panel'
+```
+
+`/odm/bin/start-dropbear.sh` запускает `/odm/bin/start-panel.sh` при загрузке. Панель не содержит реальных паролей, API-ключей или сертификатов: `config.json` создаётся на устройстве при первом запуске (в нём хранится пароль панели и сгенерированный `router_token` для переключения режима fakequasar на роутере — не коммитьте его).
+
+### Разделы и API
+
+| Раздел | Назначение | API |
+|---|---|---|
+| **Обзор / Ресурсы** | Прошивка, SELinux, uptime, порты, память, `/data`, статус моста/OTA, графики CPU/RAM/температуры за 5 минут | `GET /api/status`, `GET /api/metrics` |
+| **Пульт** | D-pad, OK/Back/Home/Menu, громкость/mute, Play/Pause, перемотка, запуск SmartTube/Zona/LazyMedia/LAMPA/настроек, клавиатура | `POST /api/key`, `GET /api/apps`, `POST /api/app` |
+| **Пульт Bluetooth** | Статус адаптера/моста/пульта, заряд пульта, подключение/переподключение, запуск/остановка моста, редактор карты кнопок, журнал | `GET/POST /api/blehid` (`connect`, `start`, `stop`, `save_mapping`) |
+| **Приложения** | Список пакетов, запуск/остановка/удаление, загрузка и установка APK | `GET /api/apps`, `POST /api/app`, `POST /api/apps/install` |
+| **Поток** | Статус `com.yandex.io.sdk` и переключение Bridge ↔ Яндекс через admin-API fakequasar на роутере | `GET/POST /api/stream` |
+| **LED-экран** | Статус ledd/часов/VU/матрицы/кольца, режимы часов и анимаций, выбор «Анимации» / «Штатная Алиса», яркость матрицы и кольца, бегущий текст, вспышки, запуск/остановка службы | `GET/POST /api/ledd`, `GET/POST /api/display`, `GET/POST /api/led` |
+| **Система** | Автояркость LED по датчику освещённости (`ltr308als01`), ручная яркость, смена пароля, перезапуск моста/MediaDaemon, перезагрузка | `GET/POST /api/led`, `POST /api/password`, `POST /api/restart`, `POST /api/reboot` |
+| **Звук через HDMI** | Включение/выключение вывода звука на HDMI с сохранением состояния | `GET/POST /api/hdmi` |
+| **Коррекция звука** | Статус/режим/цель/headroom SY6045S, пресеты, калибровка по 7 микрофонам, сброс к стоку, график АЧХ | `GET/POST /api/roomcal` |
+| **LLM и API** | Два блока (`llm.json`): URL/модель/тип API/ключ/лимиты/`chat_parameters`, проверка подключения, сохранение с перезапуском моста | `GET/POST /api/config`, `POST /api/config/save`, `POST /api/llm/test` |
+| **Конфиг моста / Промпты** | Редактирование `config.json`, `podskazhi.txt`, `slysh.txt` с валидацией и бэкапами | `GET/POST /api/config/save`, `POST /api/prompts/save` |
+| **Логи** | `bridge.log`, `conversations.jsonl`, `autostart.log`, `logcat` | `GET /api/logs` |
+
+Дополнительно: `POST /api/login`, `POST /api/logout`, `GET /api/session`. Панель также обновляет погоду для LED-часов «Погода» (Open-Meteo, кэш `/data/station-panel/weather.json`) и следит за `bridge.log`, передавая фазы голоса штатной Алисы в `station-ledd` (`alice_state.go`). Веб-раздел ассистента Charlotte в панель не входит.
+
+---
+
+## 14. LED-экран, кольцо и анимации (`station-ledd`)
+
+`station-ledd` — статический ARM64-демон (C, musl), который полностью управляет LED-экранном станции:
+
+* `/dev/graphics/fb4` — матрица 25×16;
+* `/dev/graphics/fb5` — 72-светодиодное кольцо (`led_ring_fb`);
+* датчик освещённости LTR-308ALS (`/sys/bus/iio/devices/iio:device0/in_intensity_input`) — автояркость матрицы и кольца;
+* ALSA loopback (`/dev/snd/pcmC1D1c`) — VU-метр (активируется только при реальном звуке);
+* `/dev/input/event2` (`rotary-volume`) — колесо громкости в LED-режиме;
+* HTTP-управление на `127.0.0.1:8766` (`/status`, `/control`).
+
+### Режимы
+
+* **Часы:** классические, аквариум, перекидные (`flip`), погода (данные отправляет панель).
+* **Анимации:** «Анимации» (внутреннее значение `charlotte`, чиби «слушает / думает / говорит», громкость, Bluetooth, калибровка) и «Штатная Алиса» (`alice`). Внутренние имена `charlotte` оставлены для совместимости с `display_mode`, `clock_mode`, `alice_state`; отдельное приложение-ассистент для анимаций не требуется.
+* **Дополнительно:** бегущий текст, уведомления, вспышки кольца, демо-режимы, ручная/автояркость.
+
+### Установка
+
+```bash
+# Сборка (нужен zig с поддержкой aarch64-linux-musl):
+cd station-ledd && ./build.sh
+
+# Бинарник и post-boot скрипт:
+scp -P 2222 station-ledd root@<STATION_IP>:/data/adb/bin/station-ledd
+scp -P 2222 10-ledd.sh root@<STATION_IP>:/data/adb/post-boot.d/10-ledd.sh
+```
+
+`10-ledd.sh` читает `/data/adb/ledd/display_mode`:
+
+* `charlotte` (по умолчанию) — проверяет и запускает `station-ledd`, выставляет `fb4`/`fb5` `0660` и backlight `0644`;
+* `alice` — останавливает `station-ledd`, возвращает `fb4`/`fb5` `0660`, backlight `0666`, экран ведёт штатная Алиса.
+
+Переключение также доступно через панель (`POST /api/display {"mode":"charlotte"|"alice"}`, вкладка «LED-экран»). В режиме `alice` запуск/перезапуск `station-ledd` из панели заблокирован. Состояние: `/data/adb/ledd/{display_mode,clock_mode,brightness,ledd.pid,ledd.log}`.
+
+### Голосовые анимации без ассистента
+
+`station-panel` читает `bridge.log` и пишет `/data/adb/ledd/alice_state` (`STATE expiry_epoch_ms`):
+
+* `VoiceInput` → `LISTENING`;
+* `native_asr_final` / `native_route_decision` → `CONNECTING`;
+* `AliceResponse` / `DeferredAliceResponse` / `TtsSpeak` / серверные `opaque`-кадры → `SPEAKING`;
+* `native_audio_play_seen` (музыка/радио) и `native_playback_status finished_reported=true` → `IDLE`.
+
+`station-ledd` опрашивает файл каждые 150 мс и показывает соответствующую чиби-анимацию поверх выбранного режима часов/кольца. Есть TTL на случай пропавшего события; состояние доступно в `/api/status` как `alice_anim_state`.
+
+### Колесо громкости
+
+В режиме «Анимации» (fb4/fb5 заняты ledd) штатный `com.yandex.io.sdk` не открывает `/dev/input/event2`, поэтому ledd эксклюзивно захватывает колесо (`EVIOCGRAB`), обрабатывает `KEY_PAGEUP`/`KEY_PAGEDOWN` (5% на щелчок, 20 шагов) и меняет `STREAM_MUSIC`, обновляя индикатор громкости. В режиме «Штатная Алиса» ledd остановлен, и колесо обрабатывает штатный IO SDK. Потоки верхней кнопки и mute не перехватываются.
+
+---
+
+## 15. Патч `ServicesIosdk` и громкость в LED-режиме
+
+### Причина
+
+При закрытых `fb4`/`fb5` (`0600`) штатный плагин `Yandexstation2Plugin::attachToCore` падал на `framebuffer_led_controller.cpp: cannot open device '/dev/graphics/fb5': Permission denied`. Вместе с LED-плагином не регистрировалась `VolumeCapability`/`YandexStationMaxVolumeManager`: локальный Glagol отдавал громкость 0, Home Assistant не видел изменений колеса, `setVolume` возвращал ошибку.
+
+### Решение
+
+`station-ledd/patch-servicesiosdk.py` создаёт копию стокового `ServicesIosdk.apk`, не меняя системный APK. В `lib/arm64-v8a/libquasar_daemons.so` (запись `STORED` в zip) меняется одна инструкция по VA `0x458c900` в `FramebufferLedController::initFramebuffer`:
+
+```
+mov w4, #1      (MAP_SHARED)
+mov w4, #0x22   (MAP_PRIVATE | MAP_ANONYMOUS)
+```
+
+CRC32 записи в zip обновляется. Процесс по-прежнему открывает `fb4`/`fb5` и инициализирует плагин (объём, отчёт в облако, Glagol), но его LED-mmap уходит в приватную анонимную память и не конфликтует с `station-ledd`.
+
+```bash
+# На станции: копируем СТОКОВЫЙ APK во временный файл и патчим:
+cp /system/priv-app/ServicesIosdk/ServicesIosdk.apk /data/local/tmp/ServicesIosdk.stock.apk
+python3 patch-servicesiosdk.py /data/local/tmp/ServicesIosdk.stock.apk /data/adb/ServicesIosdk.patched.apk
+# Установка boot-хука:
+scp -P 2222 05-sdk-patch.sh root@<STATION_IP>:/data/adb/post-boot.d/05-sdk-patch.sh
+```
+
+`05-sdk-patch.sh` вызывается из `start-dropbear.sh` (раздел 8a). В LED-режиме он:
+
+* делает `chmod 660` на `fb4`/`fb5` и `chmod 644` на `/sys/class/backlight/fb4|fb5/brightness`;
+* bind-mount'ит `/data/adb/ServicesIosdk.patched.apk` поверх `/system/priv-app/ServicesIosdk/ServicesIosdk.apk` (если ещё не смонтирован);
+* перезапускает `com.yandex.io.sdk` (с ожиданием PID).
+
+В режиме `alice` — отмонтирует патч и возвращает backlight `0666`. Журнал: `/data/adb/ledd/mode-boot.log`. Сам патченый APK и стоковый APK в репозиторий не входят; скрипт проверяет ожидаемую инструкцию и прерывается на неподходящей сборке. После установки проверьте `Yandexstation2Plugin::attachToCore done`, изменение громкости колесом (`onVolumeChanged`/`platformVolume`) и `dumpsys audio`.
+
+---
+
+## 16. Bluetooth-пульт Xiaomi RC (BLE-HID)
+
+Штатный Android-стек станции не смог завершить сопряжение Xiaomi RC (SMP pairing), поэтому реализован собственный GATT-мост без bonding.
+
+* **Исходник/сборка:** `station-blehid/BleHidDaemon.java`, готовый DEX — `station-blehid/blehiddaemon.dex`.
+* **Установка:** DEX в `/data/adb/bin/blehid.dex`, скрипт — `/data/adb/bin/start-blehid.sh` (запускается из `start-dropbear.sh`, раздел 11).
+* **Файлы состояния:** `/data/adb/blehid.pid`, `blehid.log`, `blehid.state`, `blehid-map.json`, `blehid.battery`.
+
+Как работает:
+
+* сканирует BLE с фильтром по HID-сервису `00001812-...`/имени `Xiaomi RC`, подключается по GATT и подписывается на HID Report characteristics;
+* разбирает 16-битные Consumer-коды и инжектирует `KeyEvent` через `InputManager.injectInputEvent` (быстрее, чем `/system/bin/input`), запрашивает `requestConnectionPriority(HIGH)`;
+* подавляет окно сопряжения, отключая через `pm disable --user 0` компоненты `com.android.tv.settings/.accessories.BluetoothPairingDialog` и `.BluetoothPairingRequest` (мост работает без bonding);
+* читает Battery Level `0x2A19`, подписывается на уведомления (CCCD), атомарно пишет процент в `/data/adb/blehid.battery` и логирует `BATTERY N%`; панель показывает карточку «Заряд пульта» (поле `battery` в `/api/blehid`, `-1` если данных нет);
+* `scanWatchdog` каждые 60 секунд перезапускает `stopScan()/startScan()`, если сканирование активно, но GATT не подключён — это лечит потерю результатов BLE-скана Android TV после долгого простоя.
+
+Карта кнопок по умолчанию — 23 HID-кода (OK/стрелки/Back/Home/Menu/громкость/Mute/Play-Pause/Next-Prev/Stop/Play/Pause/Голос); редактируется в панели («Пульт Bluetooth → Назначение кнопок», `POST /api/blehid {"action":"save_mapping","mapping":{...}}`) с горячей перезагрузкой каждые 2 секунды. Для переподключения пульта нажмите любую кнопку (переведите пульт в активный режим). Сборка DEX: скомпилируйте `BleHidDaemon.java` против `android.jar` (API 28) и сконвертируйте `d8 --min-api 28`; готовый dex приложен.
+
+---
+
+## 17. Общий микрофон (`station-audio-share`)
+
+### Проблема
+
+Стоковый HAL открывает эксклюзивные capture-PCM (`card0/dev0` TDM-B, `card1/dev0` Loopback, `card0/dev1` PDM), поэтому второй `AudioRecord` (например, локальное приложение) не может одновременно слушать микрофон.
+
+### Решение
+
+* `station-audio-share/pdm_shim.c` + `libpdm_shim.so` — ARM32-библиотека, подгружаемая через `LD_PRELOAD` в HAL: открывает реальные PCM один раз, связывает их (`pcm_link`) и запускает один pump-поток, раздающий кадры через кольцевые буферы всем потребителям.
+* `audio_policy_configuration.xml` — модифицированная политика: для `built-in mic` разрешены 2 активных capture-потока (`maxActiveCount="2" maxOpenCount="0"`).
+* `audio_hal_wrap.sh` — `export LD_PRELOAD=/odm/lib/libpdm_shim.so; exec /odm/bin/audio_hal_real "$@"`.
+* `audio-share-init.sh` — при загрузке (вызывается из `start-dropbear.sh`) делает bind-mount политики на `/vendor/etc/audio_policy_configuration.xml`, wrapper — на `/vendor/bin/hw/android.hardware.audio@2.0-service`, при необходимости перезапускает `audioserver`; лог `/data/local/tmp/audio-share-init.log`.
+
+### Установка
+
+```bash
+scp -P 2222 station-audio-share/libpdm_shim.so root@<STATION_IP>:/odm/lib/libpdm_shim.so
+scp -P 2222 station-audio-share/audio_hal_wrap.sh root@<STATION_IP>:/odm/bin/audio_hal_wrap.sh
+scp -P 2222 station-audio-share/audio-share-init.sh root@<STATION_IP>:/odm/bin/audio-share-init.sh
+scp -P 2222 station-audio-share/audio_policy_configuration.xml root@<STATION_IP>:/odm/etc/audio_policy_configuration.xml
+# оригинальный HAL-бинарник предварительно копируется в /odm/bin/audio_hal_real
+```
+
+16-канальная раскладка: микрофоны находятся в каналах **3..10** (`micChannelMask=0x07F8`), каналы 12..14 — аппаратная петля/референс громкости. Локальным клиентам доступны референсные каналы для защиты от ложного срабатывания, когда станция сама играет. Аппаратная кнопка mute на корпусе (красная) физически обнуляет PDM — для работы микрофона она должна быть во включённом положении. Проверка: после холодной загрузки оба `AudioRecord` одновременно активны на `AUDIO_DEVICE_IN_BUILTIN_MIC`.
+
+---
+
+## 18. HDMI-звук (`station-hdmi`)
+
+* **Файлы:** `station-hdmi/HdmiCtl.java`, `station-hdmi/hdmictl.dex`.
+* **Установка:** `/data/adb/bin/hdmictl.dex` (запускается панелью через `toybox runcon u:r:system_app:s0 app_process /system/bin HdmiCtl on|off`).
+* **Что делает:** выставляет `persist.vendor.audio_sink.hdmi=true|false` и вызывает `AudioManager.setWiredDeviceConnectionState(AUDIO_DEVICE_OUT_HDMI=1024, AVAILABLE|UNAVAILABLE, "", "hdmi")` — те же вызовы, что делает штатный `SystemExtensionService.HdmiAudio`.
+* **API панели:** `GET /api/hdmi` → `{enabled, connected}`; `POST /api/hdmi {"enabled":true|false}` (или `{"action":"on"|"off"}`). `connected` читается из `/sys/class/switch/hdmi/state`.
+* **Восстановление:** при старте панели `hdmiRestoreOnStart` повторно применяет сохранённый `true`, так как штатный сервис Яндекса сбрасывает HDMI-устройство при загрузке.
+
+---
+
+## 19. Коррекция звука SY6045S (`station-roomcal`)
+
+Утилита для аппаратных 7-полосных эквалайзеров усилителей Silergy SY6045S (I2C) с сохранением состояния в `/data/adb/roomcal/state.json`.
+
+* **Файлы:** `station-roomcal/station_roomcal.c`, статический ARM64-бинарник `station_roomcal`, `sweepplayer/SweepPlayer.java` + `sweepplayer.dex`, post-boot `20-roomcal.sh`.
+* **Установка:** `/data/adb/bin/station-roomcal`, `/data/adb/bin/sweepplayer.dex`, `/data/adb/post-boot.d/20-roomcal.sh` (вызывает `--apply-saved`).
+
+### CLI
+
+| Команда | Назначение |
+|---|---|
+| `--status` | JSON-статус: `mode`, `enabled`, `target`, `headroom_db`, фильтры, наличие замера, кривые АЧХ |
+| `--apply --mode stock\|calibrated\|wall\|corner\|desk\|custom [--enabled 0\|1] [--target balanced\|flat\|warm\|clear]` | Применить пресет/режим/цель к усилителям |
+| `--apply-saved` | Применить сохранённые настройки (используется при загрузке) |
+| `--reset` | Сброс к заводским настройкам |
+| `--bypass` | Обход эквалайзера |
+| `--verify-dsp` | Записать тестовые биквады в оба усилителя и вернуть исходные |
+| `--capture-analyze [--target ...]` | Захват 7 микрофонов, деконволюция Farina-свипа 35 Гц–16 кГц, расчёт 7-полосного EQ, headroom и сохранение |
+| `--analyze <file> [--target ...]` | Анализ сохранённого замера |
+
+Цели (`--target`): `balanced`, `flat`, `warm`, `clear`. Режимы: `stock`, `calibrated`, `wall`, `corner`, `desk`, `custom`.
+
+### Калибровка из веб-панели
+
+`GET/POST /api/roomcal`: `{"action":"calibrate","target":"balanced|flat|warm|clear"}`, `{"action":"apply",...}`, `{"action":"reset"}`, `{"action":"status"}`. При калибровке панель:
+
+1. применяет bypass (`--apply --enabled 0`);
+2. освобождает `/dev/snd/pcmC0D1c` (перезапускает `com.yandex.io.sdk`, ждёт освобождения PDM);
+3. запускает `station-roomcal --capture-analyze --target ...` и синхронно проигрывает sweep через `AudioTrack` (`sweepplayer.dex`);
+4. при ошибке восстанавливает state/measurement из резервной копии и применяет `--apply-saved`.
+
+Проверено: полная калибровка через API ~12 секунд, 7 активных микрофонов, SNR ~38 дБ, headroom ~−5.6 дБ. Важно: `--capture-analyze` требует свободный PDM; вручную его можно запускать только при остановленном голосовом захвате.
+
+---
+
+## 20. Дополнительные улучшения Quasar Bridge и сети
+
+### LAMPA
+
+* Команды: «открой лампу», «запусти лампу», «покажи лампу», «вруби LAMPA» и т.п.; «включи лампу» намеренно оставлена для умного дома Яндекса.
+* В `configs/quasar-bridge/config.json` и `config.standalone.json` добавлены `lampa_package: top.rootu.lampa` и `lampa_activity: top.rootu.lampa/.MainActivity`; APK — `apps/lampa_v1.14.1.apk`.
+* Установка: `./scripts/04_install_apps.sh <STATION_IP>` (ставит SmartTube, Zona, LazyMedia и LAMPA).
+
+### OpenCode Go / OpenAI-совместимые заголовки
+
+`quasar-bridge-patches/internal/llm/client.go` и `internal/bridge/llm_stream.go` добавляют `User-Agent: quasar-bridge/1.0` и для хостов `opencode.ai` детерминированный `x-opencode-session` (SHA-256 от API-ключа). Пример `llm.json` (ключ вставьте свой, не коммитьте):
+
+```json
+{
+  "llm_base_url": "https://opencode.ai/inference/go/v1",
+  "llm_model": "deepseek-v4.1-flash",
+  "llm_api": "chat_completions",
+  "llm_api_key": "YOUR_LLM_API_KEY",
+  "llm_chat_parameters": {"reasoning_effort": "none"},
+  "llm_max_output_tokens": 1000,
+  "assistant_base_url": "https://opencode.ai/inference/go/v1",
+  "assistant_model": "deepseek-v4.1-flash",
+  "assistant_api": "chat_completions",
+  "assistant_api_key": "YOUR_LLM_API_KEY",
+  "assistant_chat_parameters": {"reasoning_effort": "none"},
+  "assistant_max_output_tokens": 4096
+}
+```
+
+`runtime.env` может содержать только `QUASAR_LLM_STREAM=0`. В панели ключ вводится в «LLM и API», там же кнопка «Проверить подключение» (использует те же заголовки).
+
+### Адаптивный темп TTS
+
+`internal/bridge/native.go` задерживает первые аудиокадры TTS до регистрации потока станцией: 1000 мс для первого `TtsSpeak` после (пере)подключения и 300 мс для последующих. В лог пишется `native_audio_paced` с фактической задержкой. Это устраняет `onStreamDataReceived stream not found` и `timeout` на коротких ответах.
+
+### SoundCloud: транслитерация и защита от ложных подмен
+
+В `internal/bridge/soundcloud.go` и `fkcensor.go`:
+
+* фонетический консонантный ключ (`consonantKey` + `consonantKeysNear`, допуск одного отличия) сопоставляет русские транслитерации с латиницей (Майкл Джексон ↔ Michael Jackson, Триллер ↔ Thriller, Гомес ↔ Gomez);
+* artist-only запросы принимаются, если все токены запроса совпали с исполнителем;
+* если все токены запроса совпали (название и/или исполнитель), воспроизведение Яндекса больше не подменяется;
+* длинные кликбейт-заголовки штрафуются в скоринге, слова `от/feat/ft` игнорируются в музыкальных запросах;
+* тесты — `internal/bridge/soundcloud_test.go`.
+
+### Сеть и маршрутизация
+
+YouTube и SoundCloud маршрутизируются через WireGuard-интерфейс (`Wireguard0`/`nwg0`) в awg-manager/NDMS (списки `YouTube` и `SoundCloud`), а `/etc/resolv.conf` станции указывает на DNS роутера (`nameserver <ROUTER_IP>`), чтобы Go-бинарники попадали в DNS-маршруты. Это инфраструктурная настройка роутера/станции, а не код репозитория; команды зависят от вашей прошивки роутера.
+
+### Обновление Bridge
+
+Исходники патчей лежат в `quasar-bridge-patches/` (`internal/bridge/*.go`, `internal/llm/*.go`, `cmd/quasar-bridge/*.go`). `scripts/05_deploy_bridge.sh` и `scripts/update.sh --bridge` копируют также `internal/llm`. Готовый ARM64-бинарник — `binaries/quasar-bridge-arm64`. Для сборки нужен Go-тулчейн, соответствующий `go.mod` актуального upstream `quasar-bridge` (используется `encoding/json/v2`).
+
+---
+
+## 21. Router Fakequasar (Go)
+
+В каталоге `router-fakequasar/` — исходники и готовый ARM64-бинарник сервера для роутера (Keenetic/Entware):
+
+* `/__fakequasar/health` — health-check;
+* `GET /__fakequasar/mode` — текущий режим (`bridge` или `yandex`);
+* `POST /__fakequasar/mode` с `X-Panel-Token: <mode_token>` — переключает sync-режим; веб-панель станции использует этот endpoint в разделе «Поток»;
+* локальный sync для Max (`uniProxyUrl = ws://127.0.0.1:8443/uni.ws`), блокировка OTA-путей (`/ota/`, `/yandexstation_2/ota/`, `check_updates`, `allow_update`, `confirm_update`, `tv/api/v4/updates`), проксирование остальных запросов на реальный Яндекс;
+* автоматические правила firewall/NAT для адреса `<ROUTER_IP>` на `br0` и исключение NAT для станции Max; при другой сети поправьте адреса в `main.go`;
+* установка: `/opt/bin/fakequasar`, конфиги в `/opt/etc/fakequasar/`, init-скрипт `S99fakequasar` в `/opt/etc/init.d/` (подробности — в `router-fakequasar/README.md`).
+
+**Не входит в репозиторий:** `fullchain.pem`, `quasar-all.key` (TLS-сертификат/ключ для `*.quasar.yandex.net`), `mode_token` и системный `ca-certificates.crt` (нужен для сборки из-за `//go:embed`, скопируйте его локально). Они исключены через `.gitignore`.
+
+---
+
+## 22. Экспериментальный `station-su` / overlay
+
+Каталог `station-su/` содержит экспериментальный набор из `lumen-rsg/station-unbounded`: `su`/`sud`, `magic-mount`, `sys-overlay.sh` (подмена system/priv-app через overlay с bootloop-guard), `zz-sud.rc`, `overlay/hide_*.txt` и вспомогательные `30-account-sync.sh`/`40-smarthome.sh`.
+
+В текущей конфигурации overlay **отключён** маркером `/data/adb/overlay/disabled`; включать его не требуется для работы штатной Алисы, моста, LED-экрана и общего микрофона. Компонент опубликован для полноты и не запускается стандартным `start-dropbear.sh`. Не включайте его без необходимости и делайте бэкап `/odm/bin/su`.
+
+---
+
+## 23. Диагностика и решение проблем
 
 ### Проблема: Приложения (SmartTube, Zona) висят на сером экране
 * **Причина:** Нарушены права на чтение контекстов безопасности в `/data/dropbear/etc`.
@@ -590,9 +931,9 @@ station-stream yandex <STATION_IP>
 
 ---
 
-## 14. Лицензирование, источники компонентов и отказ от ответственности
+## 24. Лицензирование, источники компонентов и отказ от ответственности
 
-### 14.1 Отказ от ответственности (Disclaimer)
+### 24.1 Отказ от ответственности (Disclaimer)
 * Данный проект является независимым открытым исследовательским программным комплексом (Open Source) и создан исключительно в образовательных, исследовательских и ознакомительных целях.
 * Проект **не аффилирован**, **не связан**, **не спонсируется** и **не одобрен** корпорациями:
   * **ООО «Яндекс»** (Yandex N.V.) — торговые марки «Яндекс», «Яндекс Станция», «Алиса» являются собственностью ООО «Яндекс».
@@ -602,10 +943,10 @@ station-stream yandex <STATION_IP>
 * Все упомянутые товарные знаки, фирменные наименования и логотипы принадлежат их законным правообладателям.
 * Авторы проекта не несут ответственности за возможные программные сбои, потерю гарантии или изменение функциональности устройств в результате действий пользователя. Все модификации выполняются пользователем на свой страх и риск.
 
-### 14.2 Основная лицензия
+### 24.2 Основная лицензия
 Исходный код авторских адаптеров, скриптов автоматизации, демонов и сетевого моста распространяется под свободной лицензией **MIT** (см. файл [LICENSE](LICENSE)).
 
-### 14.3 Благодарности, источники и авторы сторонних компонентов (Credits & Upstream)
+### 24.3 Благодарности, источники и авторы сторонних компонентов (Credits & Upstream)
 
 Особая благодарность авторам и участникам следующих открытых проектов, без которых ключевые возможности комплекса были бы невозможны:
 * 🙏 **Команде проекта [F_ckCensor](https://github.com/S4YN3X/F_ckCensor) (`S4YN3X` и контрибьюторам базы [FkCensorData](https://github.com/fcensor-data/FkCensorData)):** огромное спасибо за создание, развитие и поддержку открытого индекса оригинальных треков и возвращение музыки без цензуры в Яндекс Музыку!
@@ -624,9 +965,13 @@ station-stream yandex <STATION_IP>
 | **F_ckCensor / FkCensorData** | Проект обхода цензуры и открытый индекс оригинальных/удалённых треков Яндекс Музыки (огромная благодарность авторам!) | [S4YN3X/F_ckCensor](https://github.com/S4YN3X/F_ckCensor) · [fcensor-data/FkCensorData](https://github.com/fcensor-data/FkCensorData) | Open Data |
 | **Zona TV** | Каталог фильмов и сериалов для Android TV | [mobi.zona](https://w1.zona.pub/) (Стороннее ПО) | Freeware |
 | **LazyMedia Deluxe** | Каталог и агрегатор медиаконтента для Android TV | [LazyCat Software](https://lazymedia.su/) (Стороннее ПО) | Freeware |
+| **LAMPA** | Открытый медиаплеер/каталог для Android TV (APK в `apps/`) | [top.rootu.lampa](https://github.com/rootu/LAMPA) | Open Source |
+| **station-ledd / station-roomcal / station-su** | LED-экран и анимации, коррекция звука SY6045S, overlay/su-утилиты | [lumen-rsg/station-unbounded](https://github.com/lumen-rsg/station-unbounded) (адаптация и доработка) | Open Source |
+| **Station Panel / station-audio-share / station-blehid / station-hdmi / router-fakequasar** | Веб-панель, общий захват микрофона, BLE-HID мост, HDMI-хелпер, роутерный sync/OTA-block сервер | Авторская разработка в рамках проекта | MIT |
 
-### 14.4 Проприетарные компоненты, сертификаты и прошивки
+### 24.4 Проприетарные компоненты, сертификаты и прошивки
 * В репозитории **полностью отсутствуют**:
   * Официальные бинарные образы прошивок Яндекс Станции (включая архив даунгрейда `5000000921.zip`).
   * Приватные ключи и официальные TLS-сертификаты сервисов Яндекса (`quasar-all.key`, `fullchain_with_root.pem`).
 * Все подобные компоненты пользователь находит и добавляет самостоятельно из публичных источников энтузиастов сообщества (4PDA, чаты разработчиков) либо генерирует собственный тестовый CA в соответствии с руководством в [certs/README.md](certs/README.md).
+* В репозитории также не хранятся: приватные SSH-ключи (`ssh/id_*`), `*.keystore`/`*.jks`, `bot.env`, `.station_env`, реальные API-ключи LLM, `router-fakequasar/fullchain.pem`, `router-fakequasar/quasar-all.key`, `router-fakequasar/ca-certificates.crt`. Пароль веб-панели по умолчанию (`alisa`) задан в исходнике и должен быть изменён после первого входа; реальный пароль и токены хранятся только на станции в `/data/station-panel/`.
