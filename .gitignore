@@ -45,3 +45,11 @@ ota/
 
 # Quasar logs
 conversations.jsonl
+
+# YaRTC local staging, signing keys & build intermediates
+private/
+yartc/private/
+yartc/station/dist/
+yartc/phone/android/dist/
+*.sha256
+*.idsig

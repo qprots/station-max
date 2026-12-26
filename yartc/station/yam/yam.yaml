@@ -1,0 +1,15 @@
+name: local/yartc-station
+version: 0.0.5
+license: MIT
+description: YARTC receiver for Yandex Station Mini 3
+targets: [bergamot]
+files:
+  bin/yartc-station: yartc-station
+  bin/yartc-station-core: ../dist/yartc-station-armv7
+  share/local.yartc-station/service.sh: service.sh
+services:
+  yartc-station:
+    exec: [bin/yartc-station, start]
+    restart: on-failure
+    after: [network]
+    oneshot: false

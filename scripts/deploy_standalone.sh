@@ -49,6 +49,9 @@ ${SSH_CMD} '
     if [ ! -f /data/dropbear/etc/resolv.conf ]; then
         echo -e "nameserver 77.88.8.8\nnameserver 1.1.1.1" > /data/dropbear/etc/resolv.conf
     fi
+    if [ ! -s /data/dropbear/etc/ssl/certs/ca-certificates.crt ] && ls /data/dropbear/etc/security/cacerts/*.0 >/dev/null 2>&1; then
+        cat /data/dropbear/etc/security/cacerts/*.0 > /data/dropbear/etc/ssl/certs/ca-certificates.crt
+    fi
     find /data/dropbear/etc -type d -exec chmod 755 {} +
     find /data/dropbear/etc -type f -exec chmod 644 {} +
     chcon -R u:object_r:system_file:s0 /data/dropbear/etc
@@ -103,7 +106,12 @@ cat "${ROOT_DIR}/configs/odm/start-dropbear.sh" | ${SSH_CMD} "
     chmod 755 /odm/bin/start-dropbear.sh &&
     chcon u:object_r:adbd_exec:s0 /odm/bin/start-dropbear.sh
 "
-${SSH_CMD} "touch /data/quasar-bridge/enabled"
+${SSH_CMD} "
+    touch /data/quasar-bridge/enabled
+    if [ -f /data/local/tmp/cmdin ] && ! grep -qxF '/odm/bin/start-quasar.sh &' /data/local/tmp/cmdin; then
+        echo '/odm/bin/start-quasar.sh &' >> /data/local/tmp/cmdin
+    fi
+"
 
 # 8. Start Quasar Bridge daemon on Station Max
 echo "[7/8] Starting Quasar Bridge daemon on Station Max..."

@@ -1,0 +1,5 @@
+-dontwarn org.jetbrains.annotations.**
+-keep public class cc.schizoware.alicertc.MainActivity { public <init>(); protected *; public *; }
+-keep public class cc.schizoware.alicertc.ConnectionService { public <init>(); protected *; public *; }
+-keep public class cc.schizoware.alicertc.CloudBridgeReceiver { public <init>(); protected *; public *; }
+-keepattributes SourceFile,LineNumberTable
