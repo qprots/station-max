@@ -19,17 +19,19 @@ import (
 )
 
 type smartTubeConfig struct {
-	Disabled      bool   `json:"disabled"`
-	ADBAddress    string `json:"adb_address"`
-	Package       string `json:"package"`
-	ZonaPackage   string `json:"zona_package"`
-	LazyPackage   string `json:"lazy_package"`
-	ZonaActivity  string `json:"zona_activity"`
-	LazyActivity  string `json:"lazy_activity"`
-	LazySearchAct string `json:"lazy_search_activity"`
-	LampaPackage  string `json:"lampa_package"`
-	LampaActivity string `json:"lampa_activity"`
-	IntentDelayMS int    `json:"intent_delay_ms"`
+	Disabled       bool   `json:"disabled"`
+	ADBAddress     string `json:"adb_address"`
+	Package        string `json:"package"`
+	ZonaPackage    string `json:"zona_package"`
+	LazyPackage    string `json:"lazy_package"`
+	ZonaActivity   string `json:"zona_activity"`
+	LazyActivity   string `json:"lazy_activity"`
+	LazySearchAct  string `json:"lazy_search_activity"`
+	LampaPackage   string `json:"lampa_package"`
+	LampaActivity  string `json:"lampa_activity"`
+	TrendyPackage  string `json:"trendy_package"`
+	TrendyReceiver string `json:"trendy_receiver"`
+	IntentDelayMS  int    `json:"intent_delay_ms"`
 }
 
 func (c *smartTubeConfig) defaults() {
@@ -59,6 +61,12 @@ func (c *smartTubeConfig) defaults() {
 	}
 	if c.LampaActivity == "" {
 		c.LampaActivity = "top.rootu.lampa/.MainActivity"
+	}
+	if c.TrendyPackage == "" {
+		c.TrendyPackage = "com.promodj.trendy"
+	}
+	if c.TrendyReceiver == "" {
+		c.TrendyReceiver = "com.promodj.trendy/.VoiceCommandReceiver"
 	}
 	if c.IntentDelayMS <= 0 {
 		c.IntentDelayMS = 600
@@ -523,7 +531,7 @@ func (c *smartTubeControl) getSmartTubePackage(ctx context.Context) string {
 }
 
 func (c *smartTubeControl) allTargetPackages() []string {
-	pkgs := []string{c.cfg.ZonaPackage, c.cfg.LazyPackage, c.cfg.LampaPackage}
+	pkgs := []string{c.cfg.ZonaPackage, c.cfg.LazyPackage, c.cfg.LampaPackage, c.cfg.TrendyPackage}
 	c.mu.RLock()
 	detected := c.detectedSTPkg
 	c.mu.RUnlock()
@@ -765,6 +773,179 @@ func (c *smartTubeControl) Play(ctx context.Context, query string) (string, erro
 	return c.playSmartTube(ctx, query)
 }
 
+func (c *smartTubeControl) CanPlayTrendy(text string) (string, bool) {
+	return bridge.TrendyGenreCommand(text)
+}
+
+func (c *smartTubeControl) PlayTrendy(ctx context.Context, query string) (string, error) {
+	if err := ctx.Err(); err != nil {
+		return "", err
+	}
+	if c.cfg.Disabled {
+		return "", fmt.Errorf("smarttube disabled")
+	}
+	cmd := fmt.Sprintf("am broadcast -n %s -a com.promodj.trendy.action.PLAY_GENRE --es genre %s --ei filter 2",
+		c.cfg.TrendyReceiver, quoteShell(query))
+	out, err := c.runADB(ctx, cmd)
+	text := strings.TrimSpace(out)
+	slog.Info("trendy_play", "query", query, "output", text, "error", err)
+	if err != nil {
+		return "", fmt.Errorf("trendy broadcast: %w", err)
+	}
+	if strings.Contains(text, "result=2") || strings.Contains(text, "unknown_genre") {
+		return "Не понял жанр для Trendy. Скажите, например: «включи тренды техно».", nil
+	}
+	if strings.Contains(text, "result=3") || strings.Contains(text, "empty_feed") {
+		return "В Trendy сейчас пустая лента для этого жанра.", nil
+	}
+	if !strings.Contains(text, "result=0") {
+		return "", fmt.Errorf("trendy play rejected: %s", text)
+	}
+	genreKey := ""
+	if i := strings.Index(text, `data="ok `); i >= 0 {
+		rest := text[i+len(`data="ok `):]
+		if j := strings.IndexAny(rest, " \""); j > 0 {
+			genreKey = rest[:j]
+		}
+	}
+	c.mu.Lock()
+	c.state = 3
+	c.lastPlaying = time.Now()
+	c.activePackage = c.cfg.TrendyPackage
+	c.mediaTitle = ""
+	c.mu.Unlock()
+	if name := trendyGenreRussian(genreKey); name != "" {
+		return "Включаю тренды: " + name + ".", nil
+	}
+	return "Включаю тренды Trendy.", nil
+}
+
+func trendyGenreRussian(key string) string {
+	switch key {
+	case "edm":
+		return "EDM"
+	case "pop_rock":
+		return "поп-рок"
+	case "hiphop_rnb_funk":
+		return "хип-хоп"
+	case "trance":
+		return "транс"
+	case "house_disco":
+		return "хаус"
+	case "techno":
+		return "техно"
+	case "bass":
+		return "басс"
+	case "breaks_dnb":
+		return "брейкс и драм-н-бейс"
+	case "hardcore":
+		return "хардкор"
+	case "ambient_jazz_downtempo":
+		return "эмбиент и джаз"
+	case "experimental":
+		return "экспериментал"
+	default:
+		return ""
+	}
+}
+
+func (c *smartTubeControl) trendyActive(ctx context.Context) bool {
+	c.mu.RLock()
+	pkg, st, lastP := c.activePackage, c.state, c.lastPlaying
+	c.mu.RUnlock()
+	if pkg == c.cfg.TrendyPackage && (st == 3 || (st == 2 && !lastP.IsZero() && time.Since(lastP) < 2*time.Hour)) {
+		return true
+	}
+	probeCtx, cancel := context.WithTimeout(ctx, 900*time.Millisecond)
+	defer cancel()
+	out, err := c.runADB(probeCtx, "dumpsys media_session")
+	if err != nil {
+		return false
+	}
+	if !strings.Contains(out, "package="+c.cfg.TrendyPackage) {
+		return false
+	}
+	c.mu.Lock()
+	c.activePackage = c.cfg.TrendyPackage
+	if c.state == 0 {
+		c.state = 3
+		c.lastPlaying = time.Now()
+	}
+	c.lastCheck = time.Now()
+	c.mu.Unlock()
+	return true
+}
+
+func (c *smartTubeControl) controlTrendyMedia(ctx context.Context, action string) (string, error) {
+	const prefix = "com.promodj.trendy.action."
+	var name string
+	newState := -1
+	switch action {
+	case "restart":
+		cmd := fmt.Sprintf("am broadcast -n %s -a %sSEEK --ei seek_ms 0", c.cfg.TrendyReceiver, prefix)
+		out, err := c.runADB(ctx, cmd)
+		if err != nil {
+			return "", err
+		}
+		if !strings.Contains(out, "result=0") {
+			return "", fmt.Errorf("trendy seek rejected: %s", strings.TrimSpace(out))
+		}
+		return "", nil
+	case "status":
+		c.mu.RLock()
+		title := c.mediaTitle
+		c.mu.RUnlock()
+		if title == "" {
+			c.checkDeviceStatus(ctx)
+			c.mu.RLock()
+			title = c.mediaTitle
+			c.mu.RUnlock()
+		}
+		if title != "" {
+			return fmt.Sprintf("Сейчас в Trendy играет: «%s».", title), nil
+		}
+		return "Сейчас в Trendy ничего не играет.", nil
+	case "pause":
+		name = "PAUSE"
+		newState = 2
+	case "stop", "close":
+		name = "STOP"
+		newState = 0
+	case "resume", "play":
+		name = "RESUME"
+		newState = 3
+	case "next":
+		name = "NEXT"
+		newState = 3
+	case "previous":
+		name = "PREV"
+		newState = 3
+	default:
+		return "", fmt.Errorf("unsupported Trendy action: %s", action)
+	}
+	cmd := fmt.Sprintf("am broadcast -n %s -a %s%s", c.cfg.TrendyReceiver, prefix, name)
+	out, err := c.runADB(ctx, cmd)
+	if err != nil {
+		return "", err
+	}
+	if !strings.Contains(out, "result=0") {
+		return "", fmt.Errorf("trendy command rejected: %s", strings.TrimSpace(out))
+	}
+	c.mu.Lock()
+	c.activePackage = c.cfg.TrendyPackage
+	if newState == 0 {
+		c.state = 0
+		c.mediaTitle = ""
+	} else {
+		c.state = newState
+		if newState == 3 {
+			c.lastPlaying = time.Now()
+		}
+	}
+	c.mu.Unlock()
+	return "", nil
+}
+
 func (c *smartTubeControl) SearchApp(ctx context.Context, app string, query string) (string, error) {
 	switch app {
 	case "media", "lazy":
@@ -863,6 +1044,9 @@ func (c *smartTubeControl) dispatchDelayedSeek(activePkg, cmdStr string) {
 func (c *smartTubeControl) ControlMedia(ctx context.Context, action string) (string, error) {
 	if err := ctx.Err(); err != nil {
 		return "", err
+	}
+	if c.trendyActive(ctx) {
+		return c.controlTrendyMedia(ctx, action)
 	}
 
 	c.mu.RLock()

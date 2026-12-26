@@ -934,7 +934,7 @@ func (n *Native) maybeResolve(p *nativeRequest) {
 				slog.Info("native_route_decision", "request", requestTag(p.id), "route", decision.Route, "rule", decision.Rule, "source", decision.Source, "text", text, "is_whisper", p.isWhisper)
 				stop := func() {}
 				isLLMStreamDecision := llmStreamEnabled() && decision.Route == "llm" && (decision.Rule == "ask_llm_slysh" || decision.Rule == "ask_llm_podskazhi")
-				if decision.Route != "yandex" && decision.Source != "smarttube_media" && decision.Source != "smarttube_launch" && decision.Source != "airplay_media" && decision.Route != "playback" && n.ProgressAfter > 0 && !isLLMStreamDecision {
+				if decision.Route != "yandex" && decision.Source != "smarttube_media" && decision.Source != "smarttube_launch" && decision.Source != "trendy_genre" && decision.Source != "airplay_media" && decision.Route != "playback" && n.ProgressAfter > 0 && !isLLMStreamDecision {
 					stop = n.progress(p)
 				}
 				if beep := beepProbePath(text); beep != "" {
@@ -968,7 +968,11 @@ func (n *Native) maybeResolve(p *nativeRequest) {
 			} else if result.Route == "airplay" {
 				result.Answer = "Не удалось изменить состояние AirPlay. Проверьте журнал Quasar Bridge."
 			} else if result.Route == "smarttube" {
-				result.Answer = "Не удалось выполнить команду для YouTube."
+				if llmDecision.Source == "trendy_genre" {
+					result.Answer = "Не удалось включить тренды Trendy."
+				} else {
+					result.Answer = "Не удалось выполнить команду для YouTube."
+				}
 			} else if result.Route == "music" {
 				result.Answer = "Не удалось включить музыку с этой страницы."
 			} else {

@@ -7,7 +7,9 @@
     "lazy_activity": "com.lazycatsoftware.lmd/com.lazycatsoftware.lazymediadeluxe.ActivityStart",
     "intent_delay_ms": 700,
     "lampa_package": "top.rootu.lampa",
-    "lampa_activity": "top.rootu.lampa/.MainActivity"
+    "lampa_activity": "top.rootu.lampa/.MainActivity",
+    "trendy_package": "com.promodj.trendy",
+    "trendy_receiver": "com.promodj.trendy/.VoiceCommandReceiver"
   },
   "listen": "0.0.0.0:8443",
   "upstream": "wss://uniproxy.alice.yandex.net/uni.ws",

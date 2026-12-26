@@ -140,6 +140,19 @@ func (e *Engine) ResolveDecision(ctx context.Context, text string, decision Rout
 			result.Answer = answer
 			return result, err
 		}
+		if decision.Source == "trendy_genre" {
+			trendy, ok := e.SmartTube.(TrendyPlaybackController)
+			if !ok {
+				return Resolution{Route: "yandex"}, nil
+			}
+			query, _ := trendy.CanPlayTrendy(text)
+			answer, err := trendy.PlayTrendy(ctx, query)
+			if !e.dialogue().Current(ctx, ticket) {
+				return result, context.Canceled
+			}
+			result.Answer = answer
+			return result, err
+		}
 		if decision.Source == "smarttube_play" {
 			query, _ := e.SmartTube.CanPlay(text)
 			answer, err := e.SmartTube.Play(ctx, query)
@@ -449,6 +462,11 @@ func (e *Engine) Decide(ctx context.Context, text string) (decision RouteDecisio
 		return RouteDecision{Route: "airplay", Source: "airplay_media"}
 	}
 	if e.SmartTube != nil {
+		if trendy, ok := e.SmartTube.(TrendyPlaybackController); ok {
+			if _, ok := trendy.CanPlayTrendy(text); ok {
+				return RouteDecision{Route: "smarttube", Source: "trendy_genre"}
+			}
+		}
 		if _, _, ok := e.SmartTube.CanSearchApp(text); ok {
 			return RouteDecision{Route: "smarttube", Source: "smarttube_search_app"}
 		}
