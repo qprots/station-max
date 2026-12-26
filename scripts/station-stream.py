@@ -95,24 +95,30 @@ def set_stream(target_url, quic_url):
     # Fixed slot size is 55 bytes
     target_stock = b'"uniProxyUrl":"wss://uniproxy.alice.yandex.net/uni.ws"'
     
-    # Match any current uniProxyUrl:... in dat file
-    match = re.search(rb'"uniProxyUrl":\s*"[^"]*"\s*', raw_dat)
-    if match:
-        old_span = match.span()
-        slot_len = old_span[1] - old_span[0]
-        if target_url == BRIDGE_URL:
-            new_val = f'"uniProxyUrl":"{target_url}"'.encode()
-            replacement = new_val.ljust(slot_len, b' ')
-        else:
-            replacement = target_stock.ljust(slot_len, b' ')
-            
-        patched = raw_dat[:old_span[0]] + replacement + raw_dat[old_span[1]:]
+    # Match ALL uniProxyUrl:... occurrences in dat file (there may be several config copies)
+    matches = list(re.finditer(rb'"uniProxyUrl":\s*"[^"]*"\s*', raw_dat))
+    if matches:
+        parts = []
+        last = 0
+        for match in matches:
+            old_span = match.span()
+            slot_len = old_span[1] - old_span[0]
+            if target_url == BRIDGE_URL:
+                new_val = f'"uniProxyUrl":"{target_url}"'.encode()
+                replacement = new_val.ljust(slot_len, b' ')
+            else:
+                replacement = target_stock.ljust(slot_len, b' ')
+            parts.append(raw_dat[last:old_span[0]])
+            parts.append(replacement)
+            last = old_span[1]
+        parts.append(raw_dat[last:])
+        patched = b"".join(parts)
         p = subprocess.Popen([
             "ssh", "-o", "StrictHostKeyChecking=no", "-p", "2222", f"root@{STATION_IP}",
             f"cat > {DAT_PATH} && chown u0_a39:u0_a39 {DAT_PATH} && chmod 600 {DAT_PATH}"
         ], stdin=subprocess.PIPE)
         p.communicate(patched)
-        print("  [+] user_config.dat patched successfully")
+        print(f"  [+] user_config.dat patched successfully ({len(matches)} occurrence(s))")
     else:
         print("  [-] Could not find uniProxyUrl pattern in user_config.dat")
 

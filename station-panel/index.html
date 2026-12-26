@@ -1,0 +1,1552 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Станция Макс — панель управления</title>
+<meta name="color-scheme" content="dark light">
+<script>
+(function(){
+  var pref='auto';
+  try{ pref=localStorage.getItem('station-theme')||'auto'; }catch(e){}
+  if(pref!=='light'&&pref!=='dark') pref='auto';
+  var light=window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches;
+  var dark = pref==='dark' || (pref==='auto' && !light);
+  document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+  document.documentElement.dataset.themePref = pref;
+  document.documentElement.style.colorScheme = dark ? 'dark' : 'light';
+})();
+</script>
+<style>
+:root{
+  --bg:#0b0f16;--bg-gradient:linear-gradient(180deg,#0a0e15,#0d1320 45%,#0a0e15);
+  --panel:#121926;--panel2:#182233;--line:#26344b;--text:#e6edf7;--muted:#8fa3bd;
+  --accent:#5b9dff;--green:#39d98a;--red:#ff5c6c;--yellow:#ffc857;
+  --header-bg:rgba(10,14,22,.88);--nav-bg:rgba(12,18,29,.6);--pill-bg:#0e1623;
+  --pill-ok-border:#1f5c43;--pill-bad-border:#6a2b33;--pill-warn-border:#634f1d;
+  --nav-hover-bg:#162033;--nav-active-bg:#1b2b46;--nav-active-text:#fff;
+  --btn-bg:#22324b;--btn-border:#34486a;--btn-hover:#2b3e5e;
+  --primary-bg:#2f6bd8;--primary-border:#3d7cf0;--primary-hover:#3d7cf0;
+  --good-bg:#1d6847;--good-border:#2b8a61;--danger-bg:#7a2630;--danger-border:#a3323f;
+  --input-bg:#0d1522;--pre-bg:#0a111c;
+  --chart-bg:#0a111c;--chart-border:#1b2a40;
+  --chart-grid:rgba(38,52,75,.55);--chart-grid2:rgba(38,52,75,.28);
+  --chart-label:#7f93ad;--chart-text:#6f829b;--chart-zero:rgba(127,147,173,.55);
+  --series-before:#9fb3cc;--series-target:#39d98a;--series-after:#5b9dff;--series-eq:#ffb454;
+  --series-temp:#ffb454;--series-cpu:#5b9dff;--series-mem:#39d98a;
+  --toast-bg:#1b2a42;--toast-border:#3a5580;--toast-text:#fff;--toast-shadow:0 8px 24px rgba(0,0,0,.45);
+  --toast-ok-bg:#154532;--toast-ok-border:#2d7a59;--toast-err-bg:#4a1d25;--toast-err-border:#8d3442;
+  --login-overlay:rgba(5,8,13,.92);--login-shadow:0 18px 60px rgba(0,0,0,.55);
+  color-scheme:dark;
+}
+:root[data-theme="light"]{
+  --bg:#f5f8fc;--bg-gradient:linear-gradient(180deg,#f4f7fb,#eaf0f8 45%,#f7f9fc);
+  --panel:#ffffff;--panel2:#f1f5fa;--line:#d3deea;--text:#172334;--muted:#5d7088;
+  --accent:#1d5fd0;--green:#15803d;--red:#d92d3f;--yellow:#b45309;
+  --header-bg:rgba(255,255,255,.88);--nav-bg:rgba(244,247,251,.85);--pill-bg:#edf3fa;
+  --pill-ok-border:#9fd6b8;--pill-bad-border:#efb1b8;--pill-warn-border:#e5c58a;
+  --nav-hover-bg:#e4ecf6;--nav-active-bg:#d6e4fa;--nav-active-text:#0f356f;
+  --btn-bg:#eef3f9;--btn-border:#c5d2e1;--btn-hover:#e1e9f3;
+  --primary-bg:#2563eb;--primary-border:#3b82f6;--primary-hover:#1d4ed8;
+  --good-bg:#15803d;--good-border:#1a9650;--danger-bg:#b8323f;--danger-border:#cf4350;
+  --input-bg:#ffffff;--pre-bg:#f7f9fc;
+  --chart-bg:#f8fafc;--chart-border:#cbd8e6;
+  --chart-grid:rgba(84,104,130,.28);--chart-grid2:rgba(84,104,130,.15);
+  --chart-label:#52657d;--chart-text:#5d7088;--chart-zero:rgba(82,101,125,.55);
+  --series-before:#64748b;--series-target:#15803d;--series-after:#2563eb;--series-eq:#c2710c;
+  --series-temp:#c2710c;--series-cpu:#2563eb;--series-mem:#15803d;
+  --toast-bg:#ffffff;--toast-border:#c5d2e1;--toast-text:#172334;--toast-shadow:0 8px 24px rgba(23,35,52,.16);
+  --toast-ok-bg:#e7f6ee;--toast-ok-border:#8cc7aa;--toast-err-bg:#fdecee;--toast-err-border:#e7a4ac;
+  --login-overlay:rgba(230,238,247,.88);--login-shadow:0 18px 60px rgba(23,35,52,.22);
+  color-scheme:light;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg-gradient);color:var(--text);font:14px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif}
+a{color:var(--accent)}
+header{display:flex;align-items:center;gap:14px;flex-wrap:wrap;padding:12px 20px;border-bottom:1px solid var(--line);background:var(--header-bg);position:sticky;top:0;z-index:10;backdrop-filter:blur(8px)}
+header h1{font-size:17px;margin:0;font-weight:650;letter-spacing:.2px}
+.pill{display:inline-flex;align-items:center;gap:6px;padding:3px 9px;border:1px solid var(--line);border-radius:999px;color:var(--muted);font-size:12px;background:var(--pill-bg)}
+.pill.ok{color:var(--green);border-color:var(--pill-ok-border)}.pill.bad{color:var(--red);border-color:var(--pill-bad-border)}.pill.warn{color:var(--yellow);border-color:var(--pill-warn-border)}
+.layout{display:grid;grid-template-columns:210px 1fr;min-height:calc(100vh - 52px)}
+nav{padding:14px 10px;border-right:1px solid var(--line);background:var(--nav-bg)}
+nav button{display:block;width:100%;text-align:left;background:transparent;border:0;color:var(--muted);padding:9px 12px;border-radius:9px;cursor:pointer;font-size:14px;margin-bottom:3px}
+nav button:hover{background:var(--nav-hover-bg);color:var(--text)}
+nav button.active{background:var(--nav-active-bg);color:var(--nav-active-text);font-weight:600}
+main{padding:18px 22px 50px;max-width:1400px}
+section.tab{display:none}section.tab.active{display:block}
+h2{font-size:20px;margin:2px 0 14px}h3{font-size:15px;margin:0 0 10px}
+.grid{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(220px,1fr))}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px}
+.card .label{color:var(--muted);font-size:12px;margin-bottom:5px;text-transform:uppercase;letter-spacing:.4px}
+.card .value{font-size:16px;font-weight:600;word-break:break-word}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.row.between{justify-content:space-between}
+button.btn{background:var(--btn-bg);border:1px solid var(--btn-border);color:var(--text);border-radius:9px;padding:8px 13px;cursor:pointer;font-size:13px;font-weight:550}
+button.btn:hover{background:var(--btn-hover)}button.btn:disabled{opacity:.5;cursor:default}
+button.btn.primary{background:var(--primary-bg);border-color:var(--primary-border);color:#fff}button.btn.primary:hover{background:var(--primary-hover)}
+button.btn.good{background:var(--good-bg);border-color:var(--good-border);color:#fff}button.btn.danger{background:var(--danger-bg);border-color:var(--danger-border);color:#fff}
+button.btn.small{padding:5px 9px;font-size:12px}
+input,select,textarea{background:var(--input-bg);color:var(--text);border:1px solid var(--line);border-radius:8px;padding:8px 10px;font:inherit;outline:none;width:100%}
+input:focus,select:focus,textarea:focus{border-color:var(--accent)}
+.theme-select{width:auto;padding:5px 8px;font-size:12px;cursor:pointer}
+textarea{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:12px;line-height:1.5;resize:vertical}
+label.field{display:block;margin-bottom:10px}label.field span{display:block;color:var(--muted);font-size:12px;margin-bottom:4px}
+.mono{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:12px}
+pre{background:var(--pre-bg);border:1px solid var(--line);border-radius:10px;padding:12px;overflow:auto;max-height:62vh;font:12px/1.45 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;white-space:pre-wrap;word-break:break-word}
+.remote-wrap{display:grid;grid-template-columns:minmax(260px,360px) 1fr;gap:16px}
+.dpad{display:grid;grid-template-columns:repeat(3,72px);grid-template-rows:repeat(3,64px);gap:8px;justify-content:center;margin:8px auto 14px}
+.dpad button{font-size:18px;border-radius:14px}
+.dpad .ok{background:var(--primary-bg);border-color:var(--primary-border);color:#fff;font-weight:700}
+.remote-row{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-bottom:10px}
+.remote-row button{min-width:80px}
+.app-card{display:flex;gap:12px;align-items:center;justify-content:space-between;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin-bottom:9px}
+.app-card .meta{color:var(--muted);font-size:12px;margin-top:2px}
+.tabs-inline{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px}
+.tabs-inline button{padding:6px 10px;font-size:12px}
+.log{min-height:280px}
+#toast{position:fixed;right:18px;bottom:18px;display:flex;flex-direction:column;gap:8px;z-index:99}
+.toast{background:var(--toast-bg);border:1px solid var(--toast-border);color:var(--toast-text);padding:10px 14px;border-radius:10px;box-shadow:var(--toast-shadow);max-width:420px;font-size:13px}
+.toast.err{background:var(--toast-err-bg);border-color:var(--toast-err-border)}.toast.ok{background:var(--toast-ok-bg);border-color:var(--toast-ok-border)}
+.slider{display:flex;align-items:center;gap:12px}.slider input{flex:1}
+.small-note{color:var(--muted);font-size:12px}
+.metrics-grid{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(280px,1fr))}
+.metric-card{padding:14px 14px 10px}
+.metric-head{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:2px}
+.metric-head .label{margin:0}
+.metric-value{font-size:25px;font-weight:650;letter-spacing:-.3px;line-height:1.2}
+.metric-sub{color:var(--muted);font-size:12px;min-height:18px;margin-top:2px}
+.metric-chart{display:block;width:100%;height:120px;margin-top:8px;border-radius:8px;background:var(--chart-bg);border:1px solid var(--chart-border)}
+.rc-chart{display:block;width:100%;height:230px;border-radius:10px;background:var(--chart-bg);border:1px solid var(--chart-border)}
+.bh-map{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:8px 16px}
+.bh-map-row{display:flex;align-items:center;gap:8px}
+.bh-map-row .bh-label{flex:0 0 160px;color:var(--muted);font-size:12px}
+.bh-map-row select{flex:1;padding:6px 8px;font-size:12px}
+.divider{height:1px;background:var(--line);margin:14px 0}
+@media(max-width:900px){.layout{grid-template-columns:1fr}nav{display:flex;overflow-x:auto;border-right:0;border-bottom:1px solid var(--line);padding:8px}nav button{white-space:nowrap;width:auto}main{padding:14px}.remote-wrap{grid-template-columns:1fr}}
+#loginOverlay{position:fixed;inset:0;background:var(--login-overlay);display:none;align-items:center;justify-content:center;z-index:100}
+#loginOverlay .loginBox{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:24px;width:min(360px,92vw);box-shadow:var(--login-shadow)}
+#loginOverlay h2{margin:0 0 6px;font-size:20px}#loginOverlay p{margin:0 0 14px;color:var(--muted);font-size:13px}
+#loginError{color:var(--red);font-size:12px;min-height:16px;margin-top:8px}
+</style>
+</head>
+<body>
+<header>
+  <h1>Станция Макс — управление</h1>
+  <span id="hdrBridge" class="pill">Мост: …</span>
+  <span id="hdrSel" class="pill">SELinux: …</span>
+  <span id="hdrUptime" class="pill">…</span>
+  <span style="flex:1"></span>
+  <span id="hdrIp" class="pill">…</span>
+  <select id="themeSel" class="theme-select" onchange="setTheme(this.value)" title="Тема оформления" aria-label="Тема оформления">
+    <option value="auto">Тема: авто</option>
+    <option value="light">Тема: светлая</option>
+    <option value="dark">Тема: тёмная</option>
+  </select>
+  <button class="btn small" onclick="doLogout()">Выйти</button>
+</header>
+<div class="layout">
+<nav id="nav">
+  <button data-tab="overview" class="active">Обзор</button>
+  <button data-tab="remote">Пульт</button>
+  <button data-tab="blehid">Пульт Bluetooth</button>
+  <button data-tab="apps">Приложения</button>
+  <button data-tab="stream">Поток</button>
+  <button data-tab="roomcal">Коррекция звука</button>
+  <button data-tab="ledd">LED-экран</button>
+  <button data-tab="llm">LLM и API</button>
+  <button data-tab="config">Конфиг моста</button>
+  <button data-tab="prompts">Промпты</button>
+  <button data-tab="logs">Логи</button>
+  <button data-tab="system">Система</button>
+</nav>
+<main>
+<section id="tab-overview" class="tab active">
+  <h2>Обзор</h2>
+  <div class="grid" id="statusGrid"></div>
+  <div class="divider"></div>
+  <div class="row between" style="margin-bottom:10px">
+    <h3 style="margin:0">Ресурсы станции</h3>
+    <span class="small-note" id="metricsInfo">сбор метрик…</span>
+  </div>
+  <div class="metrics-grid">
+    <div class="card metric-card">
+      <div class="metric-head"><span class="label">Температура процессора</span></div>
+      <div class="metric-value" id="metricTemp">—</div>
+      <div class="metric-sub" id="metricTempSub">ожидание данных…</div>
+      <canvas id="chartTemp" class="metric-chart"></canvas>
+    </div>
+    <div class="card metric-card">
+      <div class="metric-head"><span class="label">Нагрузка процессора</span></div>
+      <div class="metric-value" id="metricCpu">—</div>
+      <div class="metric-sub" id="metricCpuSub">ожидание данных…</div>
+      <canvas id="chartCpu" class="metric-chart"></canvas>
+    </div>
+    <div class="card metric-card">
+      <div class="metric-head"><span class="label">ОЗУ</span></div>
+      <div class="metric-value" id="metricMem">—</div>
+      <div class="metric-sub" id="metricMemSub">ожидание данных…</div>
+      <canvas id="chartMem" class="metric-chart"></canvas>
+    </div>
+  </div>
+  <div class="divider"></div>
+  <div class="card">
+    <h3>Быстрые действия</h3>
+    <div class="row">
+      <button class="btn" onclick="restartBridge()">Перезапустить мост</button>
+      <button class="btn" onclick="restartMedia()">Перезапустить MediaDaemon</button>
+      <button class="btn" onclick="switchStream('bridge')">Поток → Bridge</button>
+      <button class="btn" onclick="switchStream('yandex')">Поток → Яндекс</button>
+      <button class="btn good" onclick="launch('lampa')">Открыть LAMPA</button>
+      <button class="btn" onclick="launch('smarttube')">SmartTube</button>
+      <button class="btn" onclick="launch('zona')">Zona</button>
+      <button class="btn" onclick="launch('lazy')">LazyMedia</button>
+    </div>
+  </div>
+</section>
+
+<section id="tab-remote" class="tab">
+  <h2>Пульт</h2>
+  <div class="remote-wrap">
+    <div class="card">
+      <h3>Навигация</h3>
+      <div class="dpad">
+        <span></span><button class="btn" data-key="up" onclick="key('up')">▲</button><span></span>
+        <button class="btn" data-key="left" onclick="key('left')">◀</button>
+        <button class="btn ok" data-key="ok" onclick="key('ok')">OK</button>
+        <button class="btn" data-key="right" onclick="key('right')">▶</button>
+        <span></span><button class="btn" data-key="down" onclick="key('down')">▼</button><span></span>
+      </div>
+      <div class="remote-row">
+        <button class="btn" onclick="key('back')">Назад</button>
+        <button class="btn" onclick="key('home')">Домой</button>
+        <button class="btn" onclick="key('menu')">Меню</button>
+        <button class="btn" onclick="key('search')">Поиск</button>
+      </div>
+      <h3>Громкость</h3>
+      <div class="remote-row">
+        <button class="btn" onclick="key('vol_down')">− Громкость</button>
+        <button class="btn" onclick="key('mute')">Mute</button>
+        <button class="btn" onclick="key('vol_up')">+ Громкость</button>
+      </div>
+      <h3>Питание</h3>
+      <div class="remote-row">
+        <button class="btn" onclick="key('wakeup')">Разбудить</button>
+        <button class="btn" onclick="key('sleep')">Экран выкл</button>
+        <button class="btn" onclick="key('power')">Power</button>
+      </div>
+    </div>
+    <div>
+      <div class="card" style="margin-bottom:12px">
+        <h3>Воспроизведение</h3>
+        <div class="remote-row">
+          <button class="btn" onclick="key('prev')">⏮ Пред.</button>
+          <button class="btn" onclick="key('rew')">⏪ −10с</button>
+          <button class="btn primary" onclick="key('play_pause')">⏯ Play/Pause</button>
+          <button class="btn" onclick="key('ff')">⏩ +10с</button>
+          <button class="btn" onclick="key('next')">⏭ След.</button>
+        </div>
+        <div class="remote-row">
+          <button class="btn" onclick="key('play')">▶ Play</button>
+          <button class="btn" onclick="key('pause')">⏸ Pause</button>
+          <button class="btn" onclick="key('del')">⌫ Delete</button>
+        </div>
+        <p class="small-note">Также работает клавиатура: стрелки, Enter, Backspace, Space, PgUp/PgDn (громкость), M (mute), H (home), Esc (back).</p>
+      </div>
+      <div class="card">
+        <h3>Запуск приложений</h3>
+        <div class="row">
+          <button class="btn" onclick="launch('smarttube')">SmartTube</button>
+          <button class="btn" onclick="launch('zona')">Zona TV</button>
+          <button class="btn" onclick="launch('lazy')">LazyMedia</button>
+          <button class="btn" onclick="launch('lampa')">LAMPA</button>
+          <button class="btn" onclick="launch('home')">Домой</button>
+          <button class="btn" onclick="launch('settings')">Настройки Android</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="tab-apps" class="tab">
+  <h2>Приложения</h2>
+  <div class="card" style="margin-bottom:12px">
+    <h3>Установить APK</h3>
+    <div class="row">
+      <input type="file" id="apkFile" accept=".apk" style="max-width:340px">
+      <button class="btn primary" id="apkBtn" onclick="installApk()">Установить</button>
+      <span id="apkStatus" class="small-note"></span>
+    </div>
+  </div>
+  <div id="appsList"></div>
+  <div class="card">
+    <h3>Другие сторонние приложения</h3>
+    <div id="othersList" class="row"></div>
+  </div>
+</section>
+
+<section id="tab-stream" class="tab">
+  <h2>Голосовой поток</h2>
+  <div class="card">
+    <div id="streamNow" class="mono" style="margin-bottom:12px"></div>
+    <div class="row">
+      <button class="btn good" onclick="switchStream('bridge')">Переключить на Quasar Bridge (локально)</button>
+      <button class="btn" onclick="switchStream('yandex')">Вернуть официальный Яндекс</button>
+      <button class="btn" onclick="loadStream()">Обновить</button>
+    </div>
+    <p class="small-note">Переключение меняет quasar.cfg, overlay и user_config.dat и перезапускает com.yandex.io.sdk. При активном fakequasar синк на роутере также удерживает выбранный режим.</p>
+  </div>
+</section>
+
+<section id="tab-llm" class="tab">
+  <h2>LLM и API-ключи</h2>
+  <div class="card" style="margin-bottom:12px">
+    <div class="small-note">
+      Настроен <b>OpenCode Go API</b> (<span class="mono">https://opencode.ai/inference/go/v1</span>), модель <span class="mono">deepseek-v4.1-flash</span>.
+      Вставьте API-ключ из <a href="https://opencode.ai/console" target="_blank" rel="noopener">opencode.ai/console</a> в любое поле «API ключ» — он автоматически подставится во второй блок.
+      Затем нажмите «Сохранить llm.json» (мост перезапустится) и «Проверить подключение».
+    </div>
+  </div>
+  <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(360px,1fr))">
+    <div class="card">
+      <h3>Ассистент — «Алиса, подскажи …»</h3>
+      <label class="field"><span>Base URL</span><input id="a_base_url" placeholder="https://opencode.ai/inference/go/v1"></label>
+      <label class="field"><span>Модель</span><input id="a_model" placeholder="deepseek-v4.1-flash"></label>
+      <label class="field"><span>API тип</span><select id="a_api"><option value="chat_completions">chat_completions</option><option value="responses">responses</option></select></label>
+      <label class="field"><span>API ключ OpenCode</span><input id="a_api_key" type="password" autocomplete="off" placeholder="вставьте ключ сюда"></label>
+      <label class="field"><span>Max output tokens</span><input id="a_max" type="number"></label>
+      <label class="field"><span>chat_parameters (JSON)</span><textarea id="a_params" rows="3">{}</textarea></label>
+      <div class="row">
+        <button class="btn primary" onclick="saveLLM()">Сохранить llm.json</button>
+        <button class="btn" onclick="testLLM('assistant')">Проверить подключение</button>
+      </div>
+      <div id="a_test" class="small-note" style="margin-top:8px"></div>
+    </div>
+    <div class="card">
+      <h3>Персона — «Алиса, слышь …»</h3>
+      <label class="field"><span>Base URL</span><input id="l_base_url" placeholder="https://opencode.ai/inference/go/v1"></label>
+      <label class="field"><span>Модель</span><input id="l_model" placeholder="deepseek-v4.1-flash"></label>
+      <label class="field"><span>API тип</span><select id="l_api"><option value="chat_completions">chat_completions</option><option value="responses">responses</option></select></label>
+      <label class="field"><span>API ключ OpenCode</span><input id="l_api_key" type="password" autocomplete="off" placeholder="вставьте ключ сюда"></label>
+      <label class="field"><span>Max output tokens</span><input id="l_max" type="number"></label>
+      <label class="field"><span>chat_parameters (JSON)</span><textarea id="l_params" rows="3">{}</textarea></label>
+      <div class="row">
+        <button class="btn primary" onclick="saveLLM()">Сохранить llm.json</button>
+        <button class="btn" onclick="testLLM('llm')">Проверить подключение</button>
+      </div>
+      <div id="l_test" class="small-note" style="margin-top:8px"></div>
+    </div>
+  </div>
+  <div class="card" style="margin-top:12px">
+    <h3>runtime.env</h3>
+    <textarea id="runtimeEnv" rows="4" class="mono"></textarea>
+    <div class="row" style="margin-top:10px">
+      <button class="btn" onclick="saveRuntime()">Сохранить runtime.env</button>
+      <span class="small-note">После сохранения перезапустите мост, чтобы настройки точно применились.</span>
+    </div>
+  </div>
+</section>
+
+<section id="tab-roomcal" class="tab">
+  <h2>Коррекция звука · SY6045S</h2>
+  <div class="grid">
+    <div class="card">
+      <div class="label">Режим</div>
+      <div class="value" id="rcMode">—</div>
+      <div class="small-note" id="rcModeSub">—</div>
+    </div>
+    <div class="card">
+      <div class="label">Состояние</div>
+      <div class="value" id="rcState">—</div>
+      <div class="small-note" id="rcMeasure">—</div>
+    </div>
+    <div class="card">
+      <div class="label">Headroom</div>
+      <div class="value" id="rcHeadroom">—</div>
+      <div class="small-note">Запас по перегрузке для применённых фильтров</div>
+    </div>
+  </div>
+  <div class="card" style="margin-top:12px">
+    <h3>Пресеты</h3>
+    <div class="row">
+      <button class="btn" data-rc-mode="wall">У стены</button>
+      <button class="btn" data-rc-mode="corner">В углу</button>
+      <button class="btn" data-rc-mode="desk">На столе</button>
+      <button class="btn" data-rc-mode="calibrated" id="rcCalibratedBtn">Калибровка комнаты</button>
+    </div>
+    <div class="row" style="margin-top:12px">
+      <label class="row" style="gap:6px"><input type="checkbox" id="rcEnabled" style="width:auto" onchange="rcToggle(this.checked)"> <span>EQ включён</span></label>
+      <button class="btn" onclick="rcPost({action:'reset'},'Заводские настройки восстановлены')">Сток (заводские)</button>
+      <button class="btn" onclick="loadRoomcal()">Обновить</button>
+    </div>
+    <p class="small-note" style="margin-bottom:0">Выключение EQ = байпас (без коррекции). «Сток» возвращает заводские настройки усилителей. Пресеты и сохранённый замер применяются сразу; калибровка по микрофонам требует синхронного свипа и освобождения PDM-захвата.</p>
+  </div>
+  <div class="card" style="margin-top:12px">
+    <h3>Калибровка по 7 микрофонам</h3>
+    <p class="small-note" style="margin-top:0">Прозвучит логарифмический свип 35 Гц–16 кГц (~5 с), на это время голосовой помощник отключается (~10–15 с). Тишина в комнате, не закрывайте микрофоны.</p>
+    <div class="row" style="margin-top:10px;align-items:center">
+      <select id="rcCalTarget" style="max-width:220px">
+        <option value="balanced">Цель: сбалансированная</option>
+        <option value="flat">Цель: ровная</option>
+        <option value="warm">Цель: тёплая</option>
+        <option value="clear">Цель: чистая</option>
+      </select>
+      <button class="btn primary" id="rcCalBtn" onclick="rcCalibrate()">Запустить калибровку</button>
+      <span class="small-note" id="rcCalStatus"></span>
+    </div>
+  </div>
+  <div class="card" style="margin-top:12px">
+    <h3>Целевая кривая</h3>
+    <div class="row">
+      <button class="btn" data-rc-target="balanced">Сбалансированная</button>
+      <button class="btn" data-rc-target="flat">Ровная</button>
+      <button class="btn" data-rc-target="warm">Тёплая</button>
+      <button class="btn" data-rc-target="clear">Чистая</button>
+    </div>
+    <p class="small-note" style="margin-bottom:0">Применяется к сохранённому замеру; без замера кнопки недоступны.</p>
+  </div>
+  <div class="card" style="margin-top:12px">
+    <h3>АЧХ и EQ</h3>
+    <div class="row" style="margin-bottom:8px;gap:14px;font-size:12px;color:var(--muted)">
+      <span><b style="color:var(--series-before)">—</b> До</span>
+      <span><b style="color:var(--series-target)">—</b> Цель</span>
+      <span><b style="color:var(--series-after)">—</b> После</span>
+      <span><b style="color:var(--series-eq)">—</b> EQ</span>
+    </div>
+    <canvas id="rcChart" class="rc-chart"></canvas>
+    <div class="small-note" id="rcChartNote" style="margin-top:6px"></div>
+  </div>
+</section>
+
+<section id="tab-blehid" class="tab">
+  <h2>Пульт Bluetooth · Xiaomi RC</h2>
+  <div class="grid">
+    <div class="card">
+      <div class="label">Bluetooth станции</div>
+      <div class="value" id="bhBt">—</div>
+    </div>
+    <div class="card">
+      <div class="label">Мост BLE-HID</div>
+      <div class="value" id="bhDaemon">—</div>
+      <div class="small-note" id="bhPid"></div>
+    </div>
+    <div class="card">
+      <div class="label">Пульт</div>
+      <div class="value" id="bhStatus">—</div>
+      <div class="small-note" id="bhStatusSub"></div>
+    </div>
+    <div class="card">
+      <div class="label">Заряд пульта</div>
+      <div class="value" id="bhBattery">—</div>
+      <div class="small-note" id="bhBatterySub"></div>
+    </div>
+  </div>
+  <div class="card" style="margin-top:12px">
+    <h3>Подключение</h3>
+    <div class="row">
+      <button class="btn good" onclick="bhConnect()">Подключить / переподключить пульт</button>
+      <button class="btn" onclick="bhAction('start')">Запустить мост</button>
+      <button class="btn" onclick="bhAction('stop')">Остановить мост</button>
+      <button class="btn" onclick="loadBleHid()">Обновить</button>
+    </div>
+    <p class="small-note">«Подключить / переподключить» перезапускает Bluetooth станции и запускает поиск. Переведите пульт <b>Xiaomi RC</b> в режим сопряжения: зажмите <b>OK + Назад</b> на ~5 секунд до мигания индикатора и держите рядом. Системное сопряжение Android TV не требуется — пульт подключается напрямую по BLE GATT.</p>
+  </div>
+  <div class="card" style="margin-top:12px">
+    <h3>Настройка кнопок</h3>
+    <div id="bhMapRows" class="bh-map"></div>
+    <div class="row" style="margin-top:12px">
+      <button class="btn primary" onclick="bhSaveMap()">Сохранить назначение кнопок</button>
+      <span class="small-note">Изменения применяются автоматически в течение 2 секунд, перезапуск моста не нужен.</span>
+    </div>
+  </div>
+  <div class="card" style="margin-top:12px">
+    <h3>Журнал пульта</h3>
+    <pre id="bhLog" style="max-height:260px;min-height:140px"></pre>
+  </div>
+</section>
+
+<section id="tab-config" class="tab">
+  <h2>Конфиг Quasar Bridge</h2>
+  <div class="card">
+    <div class="row" style="margin-bottom:10px">
+      <button class="btn" onclick="loadBridgeConfig()">Загрузить</button>
+      <button class="btn primary" onclick="saveBridgeConfig(false)">Сохранить</button>
+      <button class="btn good" onclick="saveBridgeConfig(true)">Сохранить и перезапустить мост</button>
+      <span class="small-note">Правьте аккуратно: это /data/quasar-bridge/config.json. Перед сохранением создаётся бэкап.</span>
+    </div>
+    <textarea id="bridgeConfig" rows="28" class="mono" spellcheck="false"></textarea>
+  </div>
+</section>
+
+<section id="tab-prompts" class="tab">
+  <h2>Системные промпты</h2>
+  <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(360px,1fr))">
+    <div class="card">
+      <h3>podskazhi.txt — ассистент</h3>
+      <textarea id="promptPodskazhi" rows="16"></textarea>
+      <div class="row" style="margin-top:8px"><button class="btn primary" onclick="savePrompt('podskazhi')">Сохранить</button></div>
+    </div>
+    <div class="card">
+      <h3>slysh.txt — персона</h3>
+      <textarea id="promptSlysh" rows="16"></textarea>
+      <div class="row" style="margin-top:8px"><button class="btn primary" onclick="savePrompt('slysh')">Сохранить</button></div>
+    </div>
+  </div>
+  <p class="small-note">Промпты читаются при каждом запросе — перезапуск моста не требуется.</p>
+</section>
+
+<section id="tab-ledd" class="tab">
+  <h2>LED-экран · station-ledd</h2>
+  <div class="card" style="margin-bottom:12px">
+    <h3>Оформление LED-экрана</h3>
+    <div class="row">
+      <button class="btn" data-display-mode="charlotte" onclick="setDisplayMode('charlotte')">Анимации</button>
+      <button class="btn" data-display-mode="alice" onclick="setDisplayMode('alice')">Штатная Алиса</button>
+      <span id="displayModeStatus" class="small-note"></span>
+    </div>
+    <p class="small-note" style="margin-bottom:0">Выбор сохраняется после перезагрузки. <b>Анимации</b> — экран и кольцо ведёт station-ledd: в покое выбранные часы, а во время запросов к Алисе (включая «подскажи» и «слышь») — анимации «Слушает / Думает / Говорит». Голос и навыки Алисы не меняются. <b>Штатная Алиса</b> — экран и кольцо ведёт штатный интерфейс Алисы, station-ledd останавливается.</p>
+  </div>
+  <div class="grid" id="ldStatusGrid"></div>
+  <div class="card" style="margin-top:12px">
+    <h3>Яндекс Музыка</h3>
+    <label class="row" style="gap:6px;margin-bottom:6px"><input type="checkbox" id="ldYandexVis" style="width:auto" onchange="ldYandexVisToggle(this.checked)"> <span>Название трека и эквалайзер при воспроизведении Яндекс Музыки</span></label>
+    <p class="small-note" style="margin-bottom:0">Когда включено, во время Яндекс Музыки на LED-экране показываются название/исполнитель (из Quasar Bridge) и графический эквалайзер. Если выключено — остаются часы. На Trendy и другие плееры не влияет.</p>
+  </div>
+  <div class="card" style="margin-top:12px">
+    <h3>Визуализация музыки (эквалайзер)</h3>
+    <div class="row">
+      <button class="btn" data-ld-vis="bars" onclick="ldVisMode('bars')">Столбики</button>
+      <button class="btn" data-ld-vis="dots" onclick="ldVisMode('dots')">Точки</button>
+      <button class="btn" data-ld-vis="mirror" onclick="ldVisMode('mirror')">Зеркало</button>
+      <button class="btn" data-ld-vis="wave" onclick="ldVisMode('wave')">Волна</button>
+      <button class="btn" data-ld-vis="charlotte" onclick="ldVisMode('charlotte')">Шарлотта танцует</button>
+    </div>
+    <p class="small-note" style="margin-bottom:0">Стиль применяется ко всем плеерам (Яндекс Музыка, Trendy и др.) и сохраняется после перезагрузки. <b>Столбики</b> — классический 25-полосный эквалайзер, <b>Точки</b> — 8-полосная LED-сетка, <b>Зеркало</b> — симметричный спектр, <b>Волна</b> — плавная светящаяся кривая, <b>Шарлотта танцует</b> — чиби-Шарлотта танцует в темпе музыки, по бокам — спектр (название трека показывается в остальных режимах и в панели).</p>
+  </div>
+  <div class="card" style="margin-top:12px">
+    <h3>Режим часов</h3>
+    <div class="row">
+      <button class="btn" data-ld-clock="classic" onclick="ldClock('classic')">Классические</button>
+      <button class="btn" data-ld-clock="aquarium" onclick="ldClock('aquarium')">Аквариум</button>
+      <button class="btn" data-ld-clock="charlotte" onclick="ldClock('charlotte')">Перекидные</button>
+      <button class="btn" data-ld-clock="weather" onclick="ldClock('weather')">Погода</button>
+    </div>
+    <p class="small-note" style="margin-bottom:10px">Классические, аквариум и перекидные часы работают автономно. Для режима «Погода» выберите город или включите автоопределение ниже.</p>
+    <div class="divider" style="margin:10px 0"></div>
+    <label class="row" style="gap:6px;margin-bottom:8px"><input type="checkbox" id="ldWeatherPeriodic" style="width:auto" onchange="ldWeatherPeriodicToggle(this.checked)"> <span>Периодически показывать анимированную погоду вместо выбранных часов</span></label>
+    <div class="row" style="margin-bottom:8px">
+      <span class="small-note">Период:</span>
+      <button class="btn" data-ld-wperiod="60" onclick="ldWeatherPeriod(60)">1 минута</button>
+      <button class="btn" data-ld-wperiod="300" onclick="ldWeatherPeriod(300)">5 минут</button>
+      <button class="btn" data-ld-wperiod="600" onclick="ldWeatherPeriod(600)">10 минут</button>
+    </div>
+    <div class="row" style="margin-bottom:8px">
+      <span class="small-note">Длительность показа:</span>
+      <input id="ldWeatherDuration" type="number" min="1" max="3600" value="15" style="width:90px" oninput="this.dataset.touched='1'">
+      <span class="small-note">сек</span>
+      <button class="btn" onclick="ldWeatherDurationApply()">Применить</button>
+    </div>
+    <p class="small-note" style="margin-bottom:0">Показывает выбранные часы, затем на заданное время включает анимированную погоду (по умолчанию 15 секунд). Работает, когда не играет музыка и не активна голосовая анимация.</p>
+  </div>
+  <div class="card" style="margin-top:12px">
+    <h3>Погода для режима часов</h3>
+    <label class="row" style="gap:6px;margin-bottom:8px"><input type="checkbox" id="ldWeatherAuto" style="width:auto" onchange="ldWeatherAutoToggle(this.checked)"> <span>Определять город автоматически (по IP)</span></label>
+    <div class="row" style="margin-bottom:8px">
+      <select id="ldWeatherCity" style="max-width:280px" onchange="ldWeatherCityChange(this.value)"></select>
+      <button class="btn" onclick="ldWeatherRefresh()">Обновить погоду</button>
+    </div>
+    <div class="row" style="margin-bottom:8px">
+      <input id="ldWeatherCustom" maxlength="64" placeholder="Другой город (например, Сочи)" style="max-width:280px">
+      <button class="btn" onclick="ldWeatherCustomApply()">Выбрать город</button>
+    </div>
+    <p class="small-note" id="ldWeatherStatus" style="margin-bottom:0">Загрузка…</p>
+    <p class="small-note" style="margin:4px 0 0">Температура берётся с Open-Meteo; если он недоступен — с запасного сервиса yr.no (MET Norway).</p>
+  </div>
+  <div class="card" style="margin-top:12px">
+    <h3>Анимации и демо</h3>
+    <div class="row">
+      <button class="btn" data-ld-demo="listen" onclick="ldDemo('listen')">Слушает</button>
+      <button class="btn" data-ld-demo="think" onclick="ldDemo('think')">Думает</button>
+      <button class="btn" data-ld-demo="speak" onclick="ldDemo('speak')">Говорит</button>
+      <button class="btn" data-ld-demo="volume" onclick="ldDemo('volume')">Громкость</button>
+      <button class="btn" data-ld-demo="bluetooth" onclick="ldDemo('bluetooth')">Bluetooth</button>
+      <button class="btn" data-ld-demo="calibrate" onclick="ldDemo('calibrate')">Калибровка</button>
+      <button class="btn" data-ld-demo="aquarium" onclick="ldDemo('aquarium')">Аквариум (демо)</button>
+      <button class="btn" data-ld-demo="flip" onclick="ldDemo('flip')">Перекидные (демо)</button>
+      <button class="btn" data-ld-demo="weather" onclick="ldDemo('weather')">Погода (демо)</button>
+      <button class="btn" data-ld-demo="none" onclick="ldDemo('none')">Стоп демо</button>
+    </div>
+  </div>
+  <div class="grid" style="margin-top:12px;grid-template-columns:repeat(auto-fit,minmax(300px,1fr))">
+    <div class="card">
+      <h3>Матрица и кольцо</h3>
+      <div class="row" style="margin-bottom:8px">
+        <label class="row" style="gap:6px"><input type="checkbox" id="ldMatrixOn" style="width:auto" onchange="ldSet({matrixEnabled:this.checked})"> <span>Матрица вкл</span></label>
+        <label class="row" style="gap:6px"><input type="checkbox" id="ldRingOn" style="width:auto" onchange="ldSet({ringEnabled:this.checked})"> <span>Кольцо вкл</span></label>
+      </div>
+      <h3 style="margin-top:12px">Яркость кольца</h3>
+      <label class="row" style="gap:6px;margin-bottom:8px"><input type="checkbox" id="ldRingAuto" style="width:auto" onchange="ldRingAutoToggle(this.checked)"> <span>Авто по датчику света</span></label>
+      <div class="slider"><input id="ldRingRange" type="range" min="0" max="255" value="128" oninput="this.dataset.touched='1';document.getElementById('ldRingVal').textContent=this.value"><span id="ldRingVal" class="mono">128</span></div>
+      <div class="row" style="margin-top:10px"><button class="btn primary" onclick="ldRingApply()">Применить яркость кольца</button></div>
+      <p class="small-note" style="margin-bottom:0">Яркость матрицы и автояркость — во вкладке «Система → Яркость LED-экрана».</p>
+    </div>
+    <div class="card">
+      <h3>Надпись и подсветка</h3>
+      <label class="field"><span>Текст на матрице (латиница/цифры)</span><input id="ldNotifyText" maxlength="64" placeholder="HELLO"></label>
+      <div class="row" style="margin-top:8px">
+        <button class="btn primary" onclick="ldNotify()">Показать 6 с</button>
+        <button class="btn" onclick="ldRingFlash('#27c7ff')">Кольцо: голубая вспышка</button>
+        <button class="btn" onclick="ldRingFlash('#ff3b30')">Красная</button>
+      </div>
+      <p class="small-note" style="margin-bottom:0">Шрифт ledd 5-пиксельный, кириллица не поддерживается.</p>
+    </div>
+  </div>
+  <div class="card" style="margin-top:12px">
+    <h3>Служба station-ledd</h3>
+    <div class="row">
+      <button class="btn good" id="ldStartBtn" onclick="ldService('start')">Запустить</button>
+      <button class="btn" id="ldRestartBtn" onclick="ldService('restart')">Перезапустить</button>
+      <button class="btn danger" id="ldStopBtn" onclick="ldService('stop')">Остановить</button>
+      <button class="btn" onclick="loadLedd()">Обновить</button>
+      <span id="ldMsg" class="small-note"></span>
+    </div>
+  </div>
+</section>
+
+<section id="tab-logs" class="tab">
+  <h2>Логи</h2>
+  <div class="card">
+    <div class="row" style="margin-bottom:10px">
+      <select id="logName" style="max-width:220px" onchange="loadLog()">
+        <option value="bridge">bridge.log</option>
+        <option value="conversations">conversations.jsonl</option>
+        <option value="autostart">autostart.log</option>
+        <option value="logcat">logcat</option>
+      </select>
+      <input id="logLines" type="number" value="200" style="max-width:100px" onchange="loadLog()">
+      <button class="btn" onclick="loadLog()">Обновить</button>
+      <label class="row" style="gap:6px"><input type="checkbox" id="logAuto" style="width:auto" onchange="logAutoToggle()"> <span>Автообновление</span></label>
+      <span id="logInfo" class="small-note"></span>
+    </div>
+    <pre id="logText" class="log"></pre>
+  </div>
+</section>
+
+<section id="tab-system" class="tab">
+  <h2>Система</h2>
+  <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(300px,1fr))">
+    <div class="card">
+      <h3>Яркость LED-экрана</h3>
+      <div class="row" style="margin-bottom:8px;align-items:center"><label class="row" style="gap:6px"><input type="checkbox" id="ledAuto" style="width:auto" onchange="toggleLedAuto(this.checked)"> <span>Автояркость</span></label><span id="ledLux" class="small-note"></span></div>
+      <div class="slider"><input id="ledRange" type="range" min="0" max="200" value="40" oninput="document.getElementById('ledVal').textContent=this.value"><span id="ledVal" class="mono">40</span></div>
+      <div class="row" style="margin-top:10px"><button class="btn primary" id="ledApplyBtn" onclick="saveLed()">Применить</button><span class="small-note">вручную: /data/local/tmp/led_brightness · авто: по датчику света</span></div>
+    </div>
+    <div class="card">
+      <h3>Звук через HDMI</h3>
+      <div class="row" style="align-items:center;justify-content:space-between;margin-bottom:8px;gap:8px">
+        <span class="pill" id="hdmiPill">—</span>
+        <button class="btn" id="hdmiBtn" onclick="toggleHdmi()">…</button>
+      </div>
+      <div class="small-note" id="hdmiSub">загрузка…</div>
+    </div>
+    <div class="card">
+      <h3>Пароль веб-панели</h3>
+      <label class="field"><span>Новый пароль (логин admin)</span><input id="newPass" type="password" autocomplete="new-password"></label>
+      <button class="btn primary" onclick="changePass()">Сменить пароль</button>
+    </div>
+    <div class="card">
+      <h3>Мост и службы</h3>
+      <div class="row">
+        <button class="btn" onclick="restartBridge()">Перезапустить мост</button>
+        <button class="btn" onclick="restartMedia()">Перезапустить MediaDaemon</button>
+      </div>
+    </div>
+    <div class="card">
+      <h3>Перезагрузка станции</h3>
+      <div class="row"><button class="btn danger" onclick="rebootStation()">Перезагрузить</button></div>
+      <p class="small-note">Станция уйдёт в перезагрузку примерно на минуту.</p>
+    </div>
+  </div>
+</section>
+</main>
+</div>
+<div id="loginOverlay">
+  <div class="loginBox">
+    <h2>Вход в панель Станции</h2>
+    <p>Логин: <b>admin</b>. Введите пароль панели.</p>
+    <input id="loginPass" type="password" placeholder="Пароль" autocomplete="current-password" onkeydown="if(event.key==='Enter')doLogin()">
+    <label style="display:flex;align-items:center;gap:8px;margin-top:12px;font-size:13px;color:var(--muted);cursor:pointer"><input type="checkbox" id="loginRemember" checked> Запомнить меня на этом устройстве</label>
+    <div class="row" style="margin-top:12px"><button class="btn primary" onclick="doLogin()">Войти</button></div>
+    <div id="loginError"></div>
+  </div>
+</div>
+<div id="toast"></div>
+<script>
+const $ = id => document.getElementById(id);
+const themePrefKey = 'station-theme';
+const themeMedia = window.matchMedia ? window.matchMedia('(prefers-color-scheme: light)') : null;
+function currentThemePref(){
+  try{ const v=localStorage.getItem(themePrefKey); return (v==='light'||v==='dark')?v:'auto'; }
+  catch(e){ return 'auto'; }
+}
+function cssVar(name, fallback){
+  try{ const v=getComputedStyle(document.documentElement).getPropertyValue(name).trim(); return v||fallback; }
+  catch(e){ return fallback; }
+}
+function applyTheme(pref, save){
+  if(pref!=='light'&&pref!=='dark') pref='auto';
+  const dark = pref==='dark' || (pref==='auto' && !(themeMedia && themeMedia.matches));
+  document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+  document.documentElement.dataset.themePref = pref;
+  document.documentElement.style.colorScheme = dark ? 'dark' : 'light';
+  const sel=$('themeSel'); if(sel) sel.value=pref;
+  if(save){ try{ localStorage.setItem(themePrefKey, pref); }catch(e){} }
+  if(typeof lastMetrics!=='undefined' && lastMetrics) renderMetrics(lastMetrics);
+  if(typeof lastRoomcal!=='undefined' && lastRoomcal) drawRoomcalChart(lastRoomcal);
+}
+function setTheme(pref){ applyTheme(pref, true); }
+if(themeMedia){
+  const onSchemeChange=()=>{ if(currentThemePref()==='auto') applyTheme('auto', false); };
+  if(themeMedia.addEventListener) themeMedia.addEventListener('change', onSchemeChange);
+  else if(themeMedia.addListener) themeMedia.addListener(onSchemeChange);
+}
+let cfgCache = null, logTimer = null, lastSharedKey = '';
+function syncLLMKeys(){
+  const a=$('a_api_key'), l=$('l_api_key'); if(!a||!l||a.dataset.synced==='1') return;
+  a.dataset.synced='1'; l.dataset.synced='1';
+  const bind=(src,dst)=>src.addEventListener('input',()=>{
+    if(!dst.value || dst.value===lastSharedKey) dst.value=src.value;
+    lastSharedKey=src.value;
+  });
+  bind(a,l); bind(l,a);
+}
+function toast(msg, kind=''){ const d=document.createElement('div'); d.className='toast '+kind; d.textContent=msg; $('toast').appendChild(d); setTimeout(()=>d.remove(), 3500); }
+async function api(path, opts={}){
+  opts = Object.assign({credentials:'same-origin'}, opts);
+  const r = await fetch(path, opts);
+  const ct = r.headers.get('content-type')||'';
+  const data = ct.includes('json') ? await r.json() : await r.text();
+  if(r.status===401 && path!=='/api/login'){ showLogin(); throw new Error('Требуется вход'); }
+  if(!r.ok){ throw new Error(typeof data==='string'?data:(data.error||('HTTP '+r.status))); }
+  return data;
+}
+let appStarted=false, statusTimer=null, metricsTimer=null, lastMetrics=null, lastRoomcal=null, metricsCapacity=150, bhTimer=null, lastBleHid=null, bhMapBuilt=false, bhMapTouched=false, bhMapJson='';
+let hdmiState={enabled:false, connected:false, busy:false};
+let displayMode='charlotte', displayBusy=false;
+let lastLedd=null, leddTimer=null;
+function showLogin(){ $('loginOverlay').style.display='flex'; setTimeout(()=>{ const el=$('loginPass'); if(el) el.focus(); },50); }
+function hideLogin(){ $('loginOverlay').style.display='none'; }
+function startApp(){
+  if(appStarted) return; appStarted=true; hideLogin();
+  syncLLMKeys();
+  loadStatus(); loadHdmi(); loadLed(); statusTimer=setInterval(loadStatus, 5000); loadConfigData();
+  loadMetrics(); metricsTimer=setInterval(loadMetrics, 2000);
+  bhTimer=setInterval(()=>{ if($('tab-blehid').classList.contains('active')) loadBleHid(true); }, 2000);
+  leddTimer=setInterval(()=>{ if($('tab-ledd').classList.contains('active')) loadLedd(true); }, 2000);
+}
+async function doLogin(){
+  const el=$('loginPass'); const p=el.value;
+  const remember = $('loginRemember') ? $('loginRemember').checked : true;
+  try{ await post('/api/login',{password:p, remember:remember}); el.value=''; $('loginError').textContent=''; startApp(); }
+  catch(e){ $('loginError').textContent='Неверный пароль'; }
+}
+async function doLogout(){
+  try{ await post('/api/logout',{}); }catch(e){}
+  appStarted=false; if(statusTimer){ clearInterval(statusTimer); statusTimer=null; } if(metricsTimer){ clearInterval(metricsTimer); metricsTimer=null; } if(bhTimer){ clearInterval(bhTimer); bhTimer=null; } if(leddTimer){ clearInterval(leddTimer); leddTimer=null; }
+  $('loginPass').value=''; $('loginError').textContent=''; showLogin();
+}
+function post(path, obj){ return api(path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(obj)}); }
+document.querySelectorAll('#nav button').forEach(b=>b.onclick=()=>{
+  document.querySelectorAll('#nav button').forEach(x=>x.classList.remove('active'));
+  document.querySelectorAll('section.tab').forEach(x=>x.classList.remove('active'));
+  b.classList.add('active'); $('tab-'+b.dataset.tab).classList.add('active');
+  if(b.dataset.tab==='apps') loadApps();
+  if(b.dataset.tab==='blehid') loadBleHid();
+  if(b.dataset.tab==='stream') loadStream();
+  if(b.dataset.tab==='roomcal') loadRoomcal();
+  if(b.dataset.tab==='ledd'){ loadLedd(); loadDisplayMode(true); loadWeather(true); }
+  if(b.dataset.tab==='llm') loadConfigData();
+  if(b.dataset.tab==='config') loadBridgeConfig();
+  if(b.dataset.tab==='prompts') loadConfigData();
+  if(b.dataset.tab==='logs') loadLog();
+  if(b.dataset.tab==='overview') setTimeout(loadMetrics, 30);
+});
+function fmtUptime(s){ s=Math.floor(s||0); const d=Math.floor(s/86400), h=Math.floor(s%86400/3600), m=Math.floor(s%3600/60); return (d?d+'д ':'')+h+'ч '+m+'м'; }
+function pill(v){ return v? '<span class="pill ok">OK</span>' : '<span class="pill bad">нет</span>'; }
+function rgba(hex,a){ const n=parseInt(hex.slice(1),16); return 'rgba('+((n>>16)&255)+','+((n>>8)&255)+','+(n&255)+','+a+')'; }
+function drawChart(canvas, hist, key, opts){
+  if(!canvas) return;
+  const rect=canvas.getBoundingClientRect();
+  if(rect.width<10||rect.height<10) return;
+  const w=rect.width, h=rect.height, dpr=Math.min(window.devicePixelRatio||1,2);
+  const cw=Math.max(1,Math.round(w*dpr)), ch=Math.max(1,Math.round(h*dpr));
+  if(canvas.width!==cw||canvas.height!==ch){ canvas.width=cw; canvas.height=ch; }
+  const ctx=canvas.getContext('2d'); if(!ctx) return;
+  ctx.setTransform(dpr,0,0,dpr,0,0);
+  ctx.clearRect(0,0,w,h);
+  const n=hist.length;
+  const valid=v=>typeof v==='number'&&isFinite(v)&&(key==='temp_c'?v>0:v>=0);
+  const vals=[]; for(let i=0;i<n;i++){ const v=hist[i][key]; if(valid(v)) vals.push(v); }
+  if(!vals.length){
+    ctx.fillStyle=cssVar('--chart-text','#6f829b'); ctx.font='12px ui-monospace,Menlo,monospace'; ctx.textAlign='center'; ctx.textBaseline='middle';
+    ctx.fillText('сбор данных…', w/2, h/2); return;
+  }
+  const padL=38, padR=10, padT=10, padB=18;
+  const pw=w-padL-padR, ph=h-padT-padB;
+  let lo=0, hi=100;
+  if(!opts.fixed){
+    let mn=vals[0], mx=vals[0];
+    for(const v of vals){ if(v<mn)mn=v; if(v>mx)mx=v; }
+    let span=Math.max(4,mx-mn);
+    lo=Math.max(0,Math.floor((mn-span*0.35)/5)*5);
+    hi=Math.ceil((mx+span*0.35)/5)*5;
+    if(hi-lo<10) hi=lo+10;
+  }
+  ctx.font='10px ui-monospace,SFMono-Regular,Menlo,monospace';
+  ctx.lineWidth=1;
+  for(let i=0;i<=2;i++){
+    const y=padT+ph*i/2;
+    ctx.strokeStyle=cssVar('--chart-grid','rgba(38,52,75,.55)');
+    ctx.beginPath(); ctx.moveTo(padL,y); ctx.lineTo(padL+pw,y); ctx.stroke();
+    const val=hi-(hi-lo)*(i/2);
+    ctx.fillStyle=cssVar('--chart-label','#7f93ad'); ctx.textAlign='right'; ctx.textBaseline='middle';
+    ctx.fillText(Math.round(val)+(opts.unit||''), padL-6, y);
+  }
+  for(let i=0;i<=3;i++){
+    const x=padL+pw*i/3;
+    ctx.strokeStyle=cssVar('--chart-grid2','rgba(38,52,75,.28)');
+    ctx.beginPath(); ctx.moveTo(x,padT); ctx.lineTo(x,padT+ph); ctx.stroke();
+  }
+  const pts=[];
+  for(let i=0;i<n;i++){
+    const v=hist[i][key]; if(!valid(v)) continue;
+    const x=padL+(n>1?pw*i/(n-1):pw/2);
+    const y=padT+ph-((v-lo)/(hi-lo))*ph;
+    pts.push({x,y});
+  }
+  if(!pts.length) return;
+  if(pts.length>1){
+    ctx.save();
+    const grad=ctx.createLinearGradient(0,padT,0,padT+ph);
+    grad.addColorStop(0,rgba(opts.color,0.28)); grad.addColorStop(1,rgba(opts.color,0.02));
+    ctx.beginPath(); ctx.moveTo(pts[0].x,padT+ph);
+    for(const p of pts) ctx.lineTo(p.x,p.y);
+    ctx.lineTo(pts[pts.length-1].x,padT+ph); ctx.closePath(); ctx.fillStyle=grad; ctx.fill();
+    ctx.beginPath(); pts.forEach((p,i)=>{ if(i===0)ctx.moveTo(p.x,p.y); else ctx.lineTo(p.x,p.y); });
+    ctx.strokeStyle=opts.color; ctx.lineWidth=2; ctx.lineJoin='round'; ctx.lineCap='round'; ctx.stroke();
+    ctx.restore();
+  }
+  const last=pts[pts.length-1];
+  ctx.beginPath(); ctx.arc(last.x,last.y,3,0,Math.PI*2); ctx.fillStyle=opts.color; ctx.fill();
+  ctx.strokeStyle=cssVar('--chart-bg','#0a111c'); ctx.lineWidth=1.5; ctx.stroke();
+  const fmtT=ms=>{ const d=new Date(ms); const p=x=>String(x).padStart(2,'0'); return p(d.getHours())+':'+p(d.getMinutes())+':'+p(d.getSeconds()); };
+  ctx.fillStyle=cssVar('--chart-text','#6f829b'); ctx.font='10px ui-monospace,SFMono-Regular,Menlo,monospace'; ctx.textBaseline='top';
+  let firstT=null, lastT=null;
+  for(const p of hist){ if(valid(p[key])){ if(!firstT) firstT=p; lastT=p; } }
+  if(firstT&&lastT){
+    if(n>1&&firstT.t!==lastT.t){
+      ctx.textAlign='left'; ctx.fillText(fmtT(firstT.t), padL, padT+ph+4);
+      ctx.textAlign='right'; ctx.fillText(fmtT(lastT.t), padL+pw, padT+ph+4);
+      if(n>20){ const mid=hist[Math.floor(n/2)]; if(valid(mid[key])){ ctx.textAlign='center'; ctx.fillText(fmtT(mid.t), padL+pw/2, padT+ph+4); } }
+    } else {
+      ctx.textAlign='center'; ctx.fillText(fmtT(firstT.t), padL+pw/2, padT+ph+4);
+    }
+  }
+}
+function renderMetrics(d){
+  const cur=d.current||{}, hist=d.history||[];
+  metricsCapacity=d.capacity||150;
+  const info=$('metricsInfo');
+  if(info){
+    const sec=Math.round((d.interval_ms||2000)/100)/10;
+    const mins=Math.max(1,Math.round((d.capacity||150)*(d.interval_ms||2000)/60000));
+    info.textContent='обновление каждые '+String(sec).replace('.',',')+' с · окно '+mins+' мин';
+  }
+  if(cur.t){
+    $('metricTemp').textContent=cur.temp_c>0?cur.temp_c.toFixed(1)+' °C':'—';
+    const parts=[]; if(cur.temp_source) parts.push(cur.temp_source); if(cur.ddr_temp_c>0) parts.push('DDR '+cur.ddr_temp_c.toFixed(1)+' °C');
+    $('metricTempSub').textContent=parts.length?parts.join(' · '):'датчик не найден';
+    $('metricCpu').textContent=(cur.cpu_pct||0).toFixed(1)+' %';
+    $('metricCpuSub').textContent='load avg '+[cur.load1||0,cur.load5||0,cur.load15||0].map(v=>v.toFixed(2)).join(' / ');
+    $('metricMem').textContent=(cur.mem_pct||0).toFixed(1)+' %';
+    $('metricMemSub').textContent=(cur.mem_used_mb/1024).toFixed(2)+' / '+(cur.mem_total_mb/1024).toFixed(2)+' ГБ · свободно '+(cur.mem_avail_mb/1024).toFixed(2)+' ГБ';
+  }
+  drawChart($('chartTemp'), hist, 'temp_c', {color:cssVar('--series-temp','#ffb454'),unit:'°',fixed:false});
+  drawChart($('chartCpu'), hist, 'cpu_pct', {color:cssVar('--series-cpu','#5b9dff'),unit:'%',fixed:true});
+  drawChart($('chartMem'), hist, 'mem_pct', {color:cssVar('--series-mem','#39d98a'),unit:'%',fixed:true});
+}
+async function loadMetrics(){
+  try{ const d=await api('/api/metrics'); lastMetrics=d; renderMetrics(d); }
+  catch(e){ const info=$('metricsInfo'); if(info) info.textContent='метрики: '+e.message; }
+}
+let metricsResizeTimer=null;
+window.addEventListener('resize',()=>{ clearTimeout(metricsResizeTimer); metricsResizeTimer=setTimeout(()=>{ if(lastMetrics) renderMetrics(lastMetrics); if(lastRoomcal) drawRoomcalChart(lastRoomcal); },80); });
+function rcModeName(m){ return {stock:'Сток (заводской)',wall:'У стены',corner:'В углу',desk:'На столе',calibrated:'Калибровка комнаты',custom:'Пользовательский PEQ'}[m]||m||'—'; }
+function rcTargetName(t){ return {balanced:'Сбалансированная',flat:'Ровная',warm:'Тёплая',clear:'Чистая'}[t]||t||'—'; }
+function drawRoomcalChart(d){
+  const canvas=$('rcChart'); if(!canvas) return;
+  const rect=canvas.getBoundingClientRect(); if(rect.width<10||rect.height<10) return;
+  const w=rect.width, h=rect.height, dpr=Math.min(window.devicePixelRatio||1,2);
+  const cw=Math.round(w*dpr), ch=Math.round(h*dpr);
+  if(canvas.width!==cw||canvas.height!==ch){ canvas.width=cw; canvas.height=ch; }
+  const ctx=canvas.getContext('2d'); if(!ctx) return;
+  ctx.setTransform(dpr,0,0,dpr,0,0); ctx.clearRect(0,0,w,h);
+  const freqs=d.freqs||[], target=d.targetDb||[], eq=d.eqDb||[], before=d.beforeDb||[], after=d.afterDb||[];
+  if(!freqs.length){ ctx.fillStyle=cssVar('--chart-text','#6f829b'); ctx.font='12px ui-monospace,Menlo,monospace'; ctx.textAlign='center'; ctx.textBaseline='middle'; ctx.fillText('нет данных',w/2,h/2); return; }
+  const hasM=!!d.hasMeasurement;
+  const series=[{vals:target,color:cssVar('--series-target','#39d98a'),dash:[5,4]},{vals:eq,color:cssVar('--series-eq','#ffb454')}];
+  if(hasM){ series.push({vals:before,color:cssVar('--series-before','#9fb3cc'),dash:[2,3]}); series.push({vals:after,color:cssVar('--series-after','#5b9dff')}); }
+  let all=[];
+  for(const s of series) for(const v of s.vals) if(typeof v==='number'&&isFinite(v)) all.push(v);
+  let lo=-12, hi=12;
+  if(all.length){ const mn=Math.min(...all), mx=Math.max(...all); lo=Math.floor((mn-2)/6)*6; hi=Math.ceil((mx+2)/6)*6; if(hi-lo<12) hi=lo+12; }
+  const padL=46, padR=12, padT=12, padB=24;
+  const pw=w-padL-padR, ph=h-padT-padB;
+  const fmin=freqs[0], fmax=freqs[freqs.length-1];
+  const lmin=Math.log10(fmin), lmax=Math.log10(fmax);
+  const xFor=f=>padL+(Math.log10(f)-lmin)/(lmax-lmin)*pw;
+  const yFor=v=>padT+(hi-v)/(hi-lo)*ph;
+  ctx.font='10px ui-monospace,SFMono-Regular,Menlo,monospace'; ctx.lineWidth=1;
+  for(let i=0;i<=4;i++){
+    const v=hi-(hi-lo)*i/4, y=yFor(v);
+    ctx.strokeStyle=(Math.abs(v)<0.01)?cssVar('--chart-zero','rgba(127,147,173,.55)'):cssVar('--chart-grid','rgba(38,52,75,.55)');
+    ctx.beginPath(); ctx.moveTo(padL,y); ctx.lineTo(padL+pw,y); ctx.stroke();
+    ctx.fillStyle=cssVar('--chart-label','#7f93ad'); ctx.textAlign='right'; ctx.textBaseline='middle';
+    ctx.fillText((v>0?'+':'')+Math.round(v)+' дБ', padL-6, y);
+  }
+  for(const f of [50,100,200,500,1000,2000,5000,10000]){
+    if(f<fmin||f>fmax) continue;
+    const x=xFor(f);
+    ctx.strokeStyle=cssVar('--chart-grid2','rgba(38,52,75,.3)');
+    ctx.beginPath(); ctx.moveTo(x,padT); ctx.lineTo(x,padT+ph); ctx.stroke();
+    if(f===100||f===1000||f===10000){
+      ctx.fillStyle=cssVar('--chart-label','#7f93ad'); ctx.textAlign='center'; ctx.textBaseline='top';
+      ctx.fillText(f>=1000?(f/1000)+'к':String(f), x, padT+ph+4);
+    }
+  }
+  for(const s of series){
+    if(!s.vals.length) continue;
+    ctx.save(); ctx.strokeStyle=s.color; ctx.lineWidth=2; ctx.lineJoin='round'; ctx.lineCap='round';
+    if(s.dash) ctx.setLineDash(s.dash);
+    ctx.beginPath(); let started=false;
+    for(let i=0;i<freqs.length;i++){
+      const v=s.vals[i]; if(typeof v!=='number'||!isFinite(v)) continue;
+      const x=xFor(freqs[i]), y=yFor(v);
+      if(!started){ ctx.moveTo(x,y); started=true; } else ctx.lineTo(x,y);
+    }
+    ctx.stroke(); ctx.restore();
+  }
+}
+function renderRoomcal(d){
+  lastRoomcal=d;
+  $('rcMode').textContent=rcModeName(d.mode);
+  $('rcModeSub').textContent='Цель: '+rcTargetName(d.target);
+  $('rcState').textContent=d.mode==='stock'?'Заводские':(d.enabled?'Включён':'Байпас (выкл)');
+  $('rcMeasure').textContent=d.hasMeasurement?('Замер: '+d.activeMics+' мик. · SNR '+Number(d.snrDb||0).toFixed(1)+' дБ · '+new Date((d.timestamp||0)*1000).toLocaleString('ru-RU')):'Замер ещё не выполнялся';
+  $('rcHeadroom').textContent=(Number(d.headroomDb||0)>=0?'+':'')+Number(d.headroomDb||0).toFixed(2)+' дБ';
+  const cb=$('rcEnabled'); if(cb){ cb.checked=!!(d.enabled&&d.mode!=='stock'); cb.disabled=(d.mode==='stock'); }
+  document.querySelectorAll('#tab-roomcal [data-rc-mode]').forEach(b=>{
+    b.classList.toggle('primary',d.mode===b.dataset.rcMode&&!!d.enabled);
+    if(b.dataset.rcMode==='calibrated') b.disabled=!d.hasMeasurement;
+  });
+  document.querySelectorAll('#tab-roomcal [data-rc-target]').forEach(b=>{
+    b.classList.toggle('primary',d.target===b.dataset.rcTarget);
+    b.disabled=!d.hasMeasurement;
+  });
+  const csel=$('rcCalTarget'); if(csel && d.target) csel.value=d.target;
+  $('rcChartNote').textContent=d.hasMeasurement?('Замер: '+d.activeMics+' микрофонов. Линии: измеренная АЧХ, цель, расчётная АЧХ после EQ и применённый EQ.'):'Замер ещё не выполнялся: показаны только целевая кривая и применённый EQ.';
+  drawRoomcalChart(d);
+}
+async function loadRoomcal(){
+  try{ const d=await api('/api/roomcal'); renderRoomcal(d); }
+  catch(e){ toast('Ошибка Room EQ: '+e.message,'err'); }
+}
+async function rcPost(body, okMsg){
+  try{
+    const d=await post('/api/roomcal',body);
+    if(d && d.ok===false){ toast('Ошибка Room EQ: '+(d.error||'неизвестная ошибка'),'err'); return; }
+    renderRoomcal(d); if(okMsg) toast(okMsg,'ok');
+  }catch(e){
+    let msg=e.message;
+    if(msg && msg.trim().startsWith('{')){ try{ const j=JSON.parse(msg); if(j.error) msg=j.error; }catch(_){} }
+    toast('Ошибка Room EQ: '+msg,'err');
+  }
+}
+async function rcCalibrate(){
+  const btn=$('rcCalBtn'), st=$('rcCalStatus');
+  if(btn.disabled) return;
+  const target=$('rcCalTarget')?$('rcCalTarget').value:'balanced';
+  if(!confirm('Запустить калибровку по 7 микрофонам?\nПрозвучит свип 35 Гц–16 кГц (~5 с), голосовой помощник отключится на 10–15 секунд.')) return;
+  btn.disabled=true; if(st) st.textContent='Идёт калибровка: свип и захват 7 микрофонов… (~10–15 с)';
+  try{
+    const d=await post('/api/roomcal',{action:'calibrate',target});
+    renderRoomcal(d);
+    if(st) st.textContent='Готово: '+d.activeMics+' мик., SNR '+Number(d.snrDb||0).toFixed(1)+' дБ';
+    toast('Калибровка завершена: '+d.activeMics+' мик., SNR '+Number(d.snrDb||0).toFixed(1)+' дБ','ok');
+  }catch(e){
+    let msg=e.message;
+    if(msg && msg.trim().startsWith('{')){ try{ const j=JSON.parse(msg); if(j.error) msg=j.error; }catch(_){} }
+    if(st) st.textContent='Ошибка: '+msg;
+    toast('Ошибка калибровки: '+msg,'err');
+    loadRoomcal();
+  }finally{ btn.disabled=false; loadStatus(); }
+}
+function rcToggle(on){
+  const d=lastRoomcal; if(!d) return;
+  rcPost({action:'apply',enabled:on,mode:d.mode,target:d.target}, on?'Коррекция включена':'Байпас (без коррекции)');
+}
+function rcApplyPreset(mode){
+  const d=lastRoomcal||{};
+  rcPost({action:'apply',enabled:true,mode,target:d.target||'balanced'},'Применено: '+rcModeName(mode));
+}
+function rcApplyTarget(target){
+  rcPost({action:'apply',enabled:true,mode:'calibrated',target},'Цель: '+rcTargetName(target));
+}
+document.querySelectorAll('#tab-roomcal [data-rc-mode]').forEach(b=>b.onclick=()=>rcApplyPreset(b.dataset.rcMode));
+document.querySelectorAll('#tab-roomcal [data-rc-target]').forEach(b=>b.onclick=()=>rcApplyTarget(b.dataset.rcTarget));
+const BH_BUTTONS = [
+  {usage:'0x41', label:'OK / Select'},
+  {usage:'0x224', label:'Назад'},
+  {usage:'0x42', label:'Вверх'},
+  {usage:'0x43', label:'Вниз'},
+  {usage:'0x44', label:'Влево'},
+  {usage:'0x45', label:'Вправо'},
+  {usage:'0x223', label:'Домой'},
+  {usage:'0x196', label:'Меню / Браузер'},
+  {usage:'0xe9', label:'Громкость +'},
+  {usage:'0xea', label:'Громкость −'},
+  {usage:'0xe2', label:'Mute'},
+  {usage:'0xcf', label:'Голос'},
+  {usage:'0xcd', label:'Play / Pause'},
+  {usage:'0xb5', label:'Следующий трек'},
+  {usage:'0xb6', label:'Предыдущий трек'},
+  {usage:'0xb7', label:'Стоп'},
+  {usage:'0xb0', label:'Play'},
+  {usage:'0xb1', label:'Pause'},
+  {usage:'0x30', label:'Питание'},
+  {usage:'0x8e', label:'Доп. кнопка 0x8e'},
+  {usage:'0x19c', label:'Доп. кнопка 0x19c'},
+  {usage:'0x19e', label:'Доп. кнопка 0x19e'},
+  {usage:'0x19f', label:'Доп. кнопка 0x19f'}
+];
+const BH_ACTIONS = [
+  [23,'OK / Select (DPAD_CENTER)'],
+  [66,'Enter'],
+  [4,'Назад (BACK)'],
+  [19,'Вверх (DPAD_UP)'],
+  [20,'Вниз (DPAD_DOWN)'],
+  [21,'Влево (DPAD_LEFT)'],
+  [22,'Вправо (DPAD_RIGHT)'],
+  [3,'Домой (HOME)'],
+  [82,'Меню (MENU)'],
+  [24,'Громкость +'],
+  [25,'Громкость −'],
+  [164,'Mute'],
+  [231,'Голосовой ассистент'],
+  [85,'Play / Pause'],
+  [87,'Следующий трек'],
+  [88,'Предыдущий трек'],
+  [86,'Стоп'],
+  [126,'Play'],
+  [127,'Pause'],
+  [26,'Питание (Power)'],
+  [67,'Backspace / Del'],
+  [0,'Не назначено']
+];
+function renderBlehidMap(mapping){
+  const rows = BH_BUTTONS.map(b=>{
+    const cur = Object.prototype.hasOwnProperty.call(mapping||{}, b.usage) ? mapping[b.usage] : 0;
+    let found = false;
+    let opts = '';
+    for(const [val,label] of BH_ACTIONS){
+      if(val===cur) found=true;
+      opts += '<option value="'+val+'"'+(val===cur?' selected':'')+'>'+label+'</option>';
+    }
+    if(!found) opts = '<option value="'+cur+'" selected>Keycode '+cur+'</option>' + opts;
+    return '<div class="bh-map-row"><span class="bh-label">'+b.label+'</span><select data-usage="'+b.usage+'">'+opts+'</select></div>';
+  }).join('');
+  $('bhMapRows').innerHTML = rows;
+  document.querySelectorAll('#bhMapRows select').forEach(s=>s.addEventListener('change',()=>{ bhMapTouched=true; }));
+  bhMapBuilt = true;
+}
+function renderBlehid(d){
+  lastBleHid = d;
+  $('bhBt').innerHTML = d.bluetooth_on ? '<span class="pill ok">Включён</span>' : '<span class="pill bad">Выключен</span>';
+  $('bhDaemon').innerHTML = d.daemon_running ? '<span class="pill ok">Работает</span>' : '<span class="pill bad">Остановлен</span>';
+  $('bhPid').textContent = d.daemon_running ? ('PID '+d.pid) : '';
+  let st = '';
+  if(d.status==='connected') st = '<span class="pill ok">Подключён</span>';
+  else if(d.status==='searching') st = '<span class="pill warn">Поиск</span>';
+  else if(d.status==='connecting' || d.status==='starting') st = '<span class="pill warn">'+(d.status==='starting'?'Запуск':'Подключение')+'</span>';
+  else st = '<span class="pill bad">'+(d.status_text||'нет')+'</span>';
+  $('bhStatus').innerHTML = st + ' <span style="font-size:13px;color:var(--muted);font-weight:400">'+(d.status_text||'')+'</span>';
+  $('bhStatusSub').textContent = d.device ? ('Адрес: '+d.device) : '';
+  if(typeof d.battery === 'number' && d.battery >= 0){
+    const bcls = d.battery <= 15 ? 'bad' : (d.battery <= 30 ? 'warn' : 'ok');
+    $('bhBattery').innerHTML = '<span class="pill '+bcls+'">'+d.battery+'%</span>';
+    $('bhBatterySub').textContent = d.status==='connected' ? 'Обновляется с пульта' : 'Последнее известное значение';
+  } else {
+    $('bhBattery').innerHTML = '<span class="pill">—</span>';
+    $('bhBatterySub').textContent = d.status==='connected' ? 'Пульт не сообщил заряд' : 'Нет данных';
+  }
+  $('bhLog').textContent = d.log || '(пусто)';
+  $('bhLog').scrollTop = $('bhLog').scrollHeight;
+  const map = d.mapping || {};
+  const mapJson = JSON.stringify(map);
+  const mapFocused = !!$('bhMapRows') && $('bhMapRows').contains(document.activeElement);
+  if(!bhMapBuilt || (!bhMapTouched && !mapFocused && mapJson !== bhMapJson)){
+    bhMapJson = mapJson;
+    renderBlehidMap(map);
+  }
+}
+async function loadBleHid(silent){
+  try{ const d = await api('/api/blehid'); renderBlehid(d); }
+  catch(e){ if(!silent) toast('Ошибка пульта: '+e.message,'err'); }
+}
+async function bhAction(action){
+  const msgs = {start:'Мост запущен', stop:'Мост остановлен'};
+  try{ const d = await post('/api/blehid',{action}); renderBlehid(d); toast(msgs[action]||'Готово','ok'); }
+  catch(e){ toast('Ошибка пульта: '+e.message,'err'); }
+}
+async function bhConnect(){
+  if(!confirm('Перезапустить Bluetooth станции и запустить поиск пульта?')) return;
+  toast('Перезапуск Bluetooth и поиск пульта…');
+  try{
+    const d = await post('/api/blehid',{action:'connect'});
+    renderBlehid(d);
+    toast('Bluetooth перезапущен. Зажмите на пульте OK + Назад на 5 секунд','ok');
+  }catch(e){ toast('Ошибка пульта: '+e.message,'err'); }
+}
+async function bhSaveMap(){
+  const mapping = {};
+  document.querySelectorAll('#bhMapRows select[data-usage]').forEach(s=>{ mapping[s.dataset.usage] = parseInt(s.value,10)||0; });
+  try{
+    const d = await post('/api/blehid',{action:'save_mapping',mapping});
+    bhMapTouched = false;
+    renderBlehid(d);
+    toast('Назначение кнопок сохранено','ok');
+  }catch(e){ toast('Ошибка сохранения: '+e.message,'err'); }
+}
+async function loadStatus(){
+  try{
+    const s = await api('/api/status');
+    const b = s.bridge||{};
+    const bridgeOk = !!b.ok;
+    $('hdrBridge').className='pill '+(bridgeOk?'ok':'bad'); $('hdrBridge').textContent='Мост: '+(bridgeOk?b.mode||'ok':'offline');
+    $('hdrSel').className='pill '+(s.selinux==='0'?'warn':'ok'); $('hdrSel').textContent='SELinux: '+(s.selinux==='0'?'Permissive':s.selinux||'?');
+    $('hdrUptime').textContent='Uptime: '+fmtUptime(s.uptime_sec);
+    $('hdrIp').textContent=s.ip||'нет IP';
+    const ports = s.ports||{};
+    const pc = (n,p,label)=>`<div class="card"><div class="label">${label}</div><div class="value">${pill(!!ports[p])}</div></div>`;
+    $('statusGrid').innerHTML = `
+      <div class="card"><div class="label">Прошивка</div><div class="value mono">${s.build||'?'}</div><div class="small-note">${s.device||''}</div></div>
+      <div class="card"><div class="label">Мост Quasar</div><div class="value">${bridgeOk? (b.mode||'ok') : 'не отвечает'}</div><div class="small-note">${bridgeOk? 'кадры: '+b.client_frames+'/'+b.server_frames+' · правил: '+b.routing_rules+' · FkCensor: '+b.fkcensor_tracks : ''}</div></div>
+      <div class="card"><div class="label">SELinux</div><div class="value">${s.selinux==='0'?'Permissive':'Enforcing ('+s.selinux+')'}</div></div>
+      <div class="card"><div class="label">OTA-блок</div><div class="value">${s.ota_blocked?'маркер есть':'нет маркера'} · ${s.ota_rule?'DNS-перехват есть':'DNS-перехвата нет'}</div></div>
+      <div class="card"><div class="label">Память</div><div class="value">${s.mem_avail_mb} / ${s.mem_total_mb} МБ свободно</div></div>
+      <div class="card"><div class="label">/data</div><div class="value">${s.data_free_gb.toFixed(1)} / ${s.data_total_gb.toFixed(1)} ГБ свободно</div></div>
+      ${pc('bridge','8443','Quasar :8443')}${pc('media','4545','MediaDaemon :4545')}${pc('adb','5555','ADB :5555')}${pc('ssh','2222','SSH :2222')}${pc('panel','8080','Панель :8080')}
+      <div class="card"><div class="label">PID</div><div class="value mono">bridge: ${s.bridge_pid||'—'} · sdk: ${s.sdk_pid||'—'}</div></div>
+    `;
+    applyLed(!!s.led_auto, s.led_brightness, s.led_lux);
+    applyHdmi(!!s.hdmi_audio_on, !!s.hdmi_connected);
+  }catch(e){ $('hdrBridge').className='pill bad'; $('hdrBridge').textContent='Панель: нет связи'; }
+}
+function applyHdmi(enabled, connected){
+  hdmiState.enabled=!!enabled; hdmiState.connected=!!connected; renderHdmi();
+}
+function renderHdmi(){
+  const p=$('hdmiPill'), b=$('hdmiBtn'), s=$('hdmiSub'); if(!p||!b) return;
+  const on=hdmiState.enabled, conn=hdmiState.connected;
+  p.className='pill '+(on?'ok':'warn');
+  p.textContent=on?'HDMI-звук включён':'HDMI-звук выключен';
+  b.textContent=on?'Выключить HDMI-звук':'Включить HDMI-звук';
+  b.className='btn '+(on?'danger':'good');
+  b.disabled=!!hdmiState.busy;
+  if(s) s.textContent=(conn?'HDMI-выход подключён':'HDMI-выход не обнаружен (ТВ выключен или кабель не подключён)')+' · переключает вывод звука станции на HDMI';
+}
+async function loadHdmi(){
+  try{ const d=await api('/api/hdmi'); applyHdmi(!!d.enabled, !!d.connected); }
+  catch(e){ const s=$('hdmiSub'); if(s) s.textContent='Ошибка HDMI: '+e.message; }
+}
+async function toggleHdmi(){
+  if(hdmiState.busy) return;
+  hdmiState.busy=true; renderHdmi();
+  const want=!hdmiState.enabled;
+  try{
+    const d=await post('/api/hdmi',{enabled:want});
+    applyHdmi(!!d.enabled, !!d.connected);
+    toast(d.enabled?'Звук через HDMI включён':'Звук через HDMI выключен','ok');
+  }catch(e){ toast('Ошибка HDMI: '+e.message,'err'); }
+  finally{ hdmiState.busy=false; renderHdmi(); loadHdmi(); }
+}
+$('ledRange')?.addEventListener('input',function(){this.dataset.touched='1'});
+async function key(action){
+  try{ await post('/api/key',{action}); toast('▶ '+action,'ok'); }catch(e){ toast('Ошибка пульта: '+e.message,'err'); }
+}
+async function launch(app){
+  try{ await post('/api/app',{action:'launch',app}); toast('Запуск: '+app,'ok'); }catch(e){ toast('Ошибка запуска: '+e.message,'err'); }
+}
+async function stopApp(pkg){
+  try{ await post('/api/app',{action:'stop',app:pkg}); toast('Остановлено: '+pkg,'ok'); }catch(e){ toast(e.message,'err'); }
+}
+async function uninstallApp(pkg){
+  if(!confirm('Удалить приложение '+pkg+'?\nВсе его данные также будут удалены.')) return;
+  try{ await post('/api/app',{action:'uninstall',app:pkg}); toast('Удалено: '+pkg,'ok'); loadApps(); }catch(e){ toast('Ошибка удаления: '+e.message,'err'); }
+}
+async function loadApps(){
+  try{
+    const d = await api('/api/apps');
+    $('appsList').innerHTML = d.known.map(a=>{
+      const buttons = a.installed
+        ? `<button class="btn primary" data-launch="${a.id}">Открыть</button><button class="btn small" data-stop="${a.package}">Стоп</button><button class="btn small danger" data-del="${a.package}" title="Удалить ${a.name}">🗑 Удалить</button>`
+        : `<span class="pill bad">не установлено</span>`;
+      return `<div class="app-card"><div><b>${a.name}</b><div class="meta mono">${a.package} ${a.version?('· '+a.version):''}</div></div><div class="row">${buttons}</div></div>`;
+    }).join('');
+    $('othersList').innerHTML = (d.others||[]).map(p=>`<div class="app-card"><div><b class="mono">${p}</b></div><div class="row"><button class="btn small primary" title="Запустить ${p}" data-launch="${p}">▶ Открыть</button><button class="btn small" title="Остановить ${p}" data-stop="${p}">■ Стоп</button><button class="btn small danger" title="Удалить ${p}" data-del="${p}">🗑 Удалить</button></div></div>`).join('') || '<span class="small-note">нет других пакетов</span>';
+    document.querySelectorAll('#appsList [data-launch], #othersList [data-launch]').forEach(b=>b.onclick=()=>launch(b.dataset.launch));
+    document.querySelectorAll('#appsList [data-stop], #othersList [data-stop]').forEach(b=>b.onclick=()=>stopApp(b.dataset.stop));
+    document.querySelectorAll('#appsList [data-del], #othersList [data-del]').forEach(b=>b.onclick=()=>uninstallApp(b.dataset.del));
+  }catch(e){ toast('Ошибка списка приложений: '+e.message,'err'); }
+}
+async function installApk(){
+  const f = $('apkFile').files[0]; if(!f){ toast('Выберите APK','err'); return; }
+  const fd = new FormData(); fd.append('file', f);
+  $('apkBtn').disabled=true; $('apkStatus').textContent='Установка…';
+  try{
+    const r = await api('/api/apps/install',{method:'POST',body:fd});
+    $('apkStatus').textContent='Успешно'+(r.package?(': '+r.package):'');
+    toast('APK установлен','ok'); loadApps();
+  }catch(e){ $('apkStatus').textContent='Ошибка'; toast(e.message,'err'); }
+  finally{ $('apkBtn').disabled=false; }
+}
+async function loadStream(){
+  try{ const s=await api('/api/stream'); $('streamNow').textContent = 'Режим: '+s.mode+'\nquasar.cfg: '+(s.cfg_url||'—')+'\nQUIC: '+(s.quic||'—')+'\nuser_config.dat: '+(s.dat_urls||[]).join(' | ')+'\nSDK PID: '+(s.sdk_pid||'—'); }
+  catch(e){ $('streamNow').textContent='Ошибка: '+e.message; }
+}
+async function switchStream(mode){ try{ const r=await post('/api/stream',{mode}); toast('Поток переключён: '+mode,'ok'); loadStream(); loadStatus(); }catch(e){ toast(e.message,'err'); } }
+function fillLLM(d){
+  const set=(id,v)=>{ const el=$(id); if(el) el.value=v??''; };
+  const p=d.llm||{};
+  syncLLMKeys();
+  set('a_base_url',p.assistant_base_url); set('a_model',p.assistant_model); set('a_api',p.assistant_api||'chat_completions'); set('a_api_key',p.assistant_api_key); set('a_max',p.assistant_max_output_tokens||4096); set('a_params',JSON.stringify(p.assistant_chat_parameters||{}));
+  set('l_base_url',p.llm_base_url); set('l_model',p.llm_model); set('l_api',p.llm_api||'chat_completions'); set('l_api_key',p.llm_api_key); set('l_max',p.llm_max_output_tokens||400); set('l_params',JSON.stringify(p.llm_chat_parameters||{}));
+  lastSharedKey = p.llm_api_key || p.assistant_api_key || '';
+  $('runtimeEnv').value = d.runtime_env||'';
+  $('promptPodskazhi').value = (d.prompts||{}).podskazhi||'';
+  $('promptSlysh').value = (d.prompts||{}).slysh||'';
+}
+async function loadConfigData(){
+  try{ const d=await api('/api/config'); cfgCache=d; fillLLM(d); }
+  catch(e){ toast('Ошибка загрузки конфига: '+e.message,'err'); }
+}
+async function saveLLM(){
+  try{
+    const base = cfgCache?.llm || {};
+    const parseObj = (id,label)=>{ try{ return JSON.parse($(id).value||'{}'); }catch(e){ throw new Error(label+' chat_parameters: неверный JSON'); } };
+    const out = Object.assign({}, base, {
+      assistant_base_url: $('a_base_url').value.trim(), assistant_model: $('a_model').value.trim(), assistant_api: $('a_api').value, assistant_api_key: $('a_api_key').value.trim(), assistant_max_output_tokens: parseInt($('a_max').value)||4096, assistant_chat_parameters: parseObj('a_params','assistant'),
+      llm_base_url: $('l_base_url').value.trim(), llm_model: $('l_model').value.trim(), llm_api: $('l_api').value, llm_api_key: $('l_api_key').value.trim(), llm_max_output_tokens: parseInt($('l_max').value)||400, llm_chat_parameters: parseObj('l_params','llm')
+    });
+    const pretty = JSON.stringify(out,null,2);
+    await post('/api/config/save',{kind:'llm',data:pretty});
+    if(cfgCache) cfgCache.llm = out;
+    toast('llm.json сохранён — перезапускаю мост','ok');
+    await restartBridge();
+  }catch(e){ toast(e.message,'err'); }
+}
+async function testLLM(mode){
+  const asst = mode==='assistant';
+  const body = { mode, base_url: $(asst?'a_base_url':'l_base_url').value.trim(), api_key: $(asst?'a_api_key':'l_api_key').value.trim(), model: $(asst?'a_model':'l_model').value.trim(), api: $(asst?'a_api':'l_api').value, max_tokens: 256 };
+  const el = $(asst?'a_test':'l_test'); el.textContent='Проверка…';
+  try{ const r = await api('/api/llm/test',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}); el.textContent = r.ok ? ('OK: '+r.reply) : ('Ошибка '+(r.status||'')+': '+(r.error||'неизвестная ошибка')); el.style.color = r.ok?'var(--green)':'var(--red)'; }
+  catch(e){ el.textContent='Ошибка: '+e.message; el.style.color='var(--red)'; }
+}
+async function saveRuntime(){ try{ await post('/api/config/save',{kind:'runtime',data:$('runtimeEnv').value}); toast('runtime.env сохранён','ok'); }catch(e){ toast(e.message,'err'); } }
+async function loadBridgeConfig(){
+  try{ const d=await api('/api/config'); cfgCache=d; $('bridgeConfig').value = d.bridge? JSON.stringify(d.bridge,null,2) : ''; }
+  catch(e){ toast(e.message,'err'); }
+}
+async function saveBridgeConfig(restart){
+  let txt = $('bridgeConfig').value;
+  try{ JSON.parse(txt); }catch(e){ toast('Неверный JSON: '+e.message,'err'); return; }
+  try{ await post('/api/config/save',{kind:'bridge',data:txt}); toast('config.json сохранён','ok'); if(restart){ await restartBridge(); } }
+  catch(e){ toast(e.message,'err'); }
+}
+async function savePrompt(name){
+  const txt = name==='podskazhi' ? $('promptPodskazhi').value : $('promptSlysh').value;
+  try{ await post('/api/prompts/save',{name,text:txt}); toast('Промпт сохранён','ok'); }catch(e){ toast(e.message,'err'); }
+}
+async function loadLog(){
+  try{
+    const name=$('logName').value, lines=$('logLines').value||200;
+    const r=await api('/api/logs?name='+encodeURIComponent(name)+'&lines='+encodeURIComponent(lines));
+    $('logText').textContent=r.text || '(пусто)'; $('logInfo').textContent=r.path;
+    $('logText').scrollTop = $('logText').scrollHeight;
+  }catch(e){ $('logText').textContent='Ошибка: '+e.message; }
+}
+function logAutoToggle(){
+  if($('logAuto').checked){ logTimer = setInterval(loadLog, 3000); } else { clearInterval(logTimer); logTimer=null; }
+}
+function escHtml(s){ return String(s===undefined||s===null?'':s).replace(/[&<>"']/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+function ldClockName(c){ return {classic:'Классические', aquarium:'Аквариум', charlotte:'Перекидные', weather:'Погода'}[c]||c||'—'; }
+function ldWeatherPeriodLabel(sec){ sec=Number(sec)||0; if(sec>0 && sec%60===0) return (sec/60)+' мин'; return sec+' с'; }
+function ldVisName(v){ return {bars:'Столбики', dots:'Точки', mirror:'Зеркало', wave:'Волна', charlotte:'Шарлотта танцует'}[v]||v||'—'; }
+function ldCard(label,value,sub=''){ return `<div class="card"><div class="label">${label}</div><div class="value">${value}</div>${sub?`<div class="small-note">${sub}</div>`:''}</div>`; }
+function renderDisplayMode(d){
+  if(d && d.mode) displayMode=(d.mode==='alice')?'alice':'charlotte';
+  document.querySelectorAll('#tab-ledd [data-display-mode]').forEach(b=>{
+    b.classList.toggle('primary', b.dataset.displayMode===displayMode);
+    b.disabled=!!displayBusy;
+  });
+  const st=$('displayModeStatus'); if(st){
+    if(displayBusy) st.textContent='Переключаю…';
+    else if(d){
+      const label=displayMode==='alice'?'Штатная Алиса':'Анимации';
+      const fb=d.fb4Mode?(' · fb4 '+d.fb4Mode):'';
+      const patched=(displayMode==='charlotte' && d.sdkMapsRealFb)?' · SDK fb!':'';
+      st.textContent='Выбрано: '+label+(d.leddRunning?' · ledd работает':' · ledd остановлен')+fb+patched;
+    }
+  }
+}
+async function loadDisplayMode(quiet){
+  try{ const d=await api('/api/display'); renderDisplayMode(d); }
+  catch(e){ if(!quiet) toast('Ошибка режима экрана: '+e.message,'err'); }
+}
+async function setDisplayMode(mode){
+  if(displayBusy) return;
+  displayBusy=true; renderDisplayMode({mode:displayMode});
+  try{
+    const d=await post('/api/display',{mode});
+    displayBusy=false;
+    renderDisplayMode(d);
+    toast(mode==='alice'?'Экран переключён на штатную Алису':'Экран переключён на анимации','ok');
+    await loadLedd(true); loadStatus();
+  }catch(e){
+    displayBusy=false;
+    toast('Ошибка переключения экрана: '+e.message,'err');
+    await loadDisplayMode(true); await loadLedd(true);
+  }
+}
+function renderLedd(d){
+  lastLedd=d||{};
+  if(d && d.displayMode) displayMode=(d.displayMode==='alice')?'alice':'charlotte';
+  const on=!!d.running;
+  const grid=$('ldStatusGrid'); if(grid){
+    if(!on){
+      const sub=(displayMode==='alice')?'Экран ведёт штатная Алиса':(d.error||'station-ledd не запущен');
+      grid.innerHTML=ldCard('Служба','остановлена',sub);
+    }else{
+      const vu=d.vuActive?'Экран музыки активен':(d.mediaPlaying?(d.mediaPlayingYandex && d.yandexVis===false?'Яндекс Музыка выключена в настройках':'медиа (пауза)'):'часы');
+      const track=d.track?('Трек: '+d.track):'Трек: —';
+      const matrix=(d.matrixEnabled?'вкл':'выкл')+' · '+d.matrixBrightness+'/200'+(d.matrixAuto?' · авто':' · вручную');
+      const ring=(d.ringEnabled?'вкл':'выкл')+' · '+d.ringBrightness+'/255'+(d.ringAuto?' · авто':' · вручную');
+      const weatherPeekInfo = d.weatherPeriodic
+        ? (' · погода каждые '+ldWeatherPeriodLabel(d.weatherPeriodSec)+' на '+(d.weatherDurationSec??15)+' с')
+        : ' · периодическая погода выкл';
+      grid.innerHTML =
+        ldCard('Служба', on?'работает':'остановлена', 'PID '+(d.pid||'—')+' · порт 8766') +
+        ldCard('Часы', ldClockName(d.clockMode), 'Датчик света: '+Number(d.alsLux||0).toFixed(2)+' лк'+weatherPeekInfo) +
+        ldCard('Эквалайзер', ldVisName(d.visualizerMode), 'Стиль визуализации музыки') +
+        ldCard('Экран', vu, track) +
+        ldCard('Матрица', matrix, 'Вкладка «Система» управляет яркостью/авто') +
+        ldCard('Кольцо', ring, 'Кольцо 24 LED') +
+        ldCard('Громкость', 'уровень '+(d.vol??'—')+' / '+(d.volMax??20), (d.micMuted?'микрофон выключен':'микрофон включён')+' · RMS '+Number(d.audioRms||0).toFixed(4));
+    }
+  }
+  const msg=$('ldMsg'); if(msg) msg.textContent=on?('PID '+(d.pid||'—')):(d.error||'остановлена');
+  const mo=$('ldMatrixOn'); if(mo){ mo.checked=!!d.matrixEnabled; mo.disabled=!on; }
+  const ro=$('ldRingOn'); if(ro){ ro.checked=!!d.ringEnabled; ro.disabled=!on; }
+  const ra=$('ldRingAuto'); if(ra){ ra.checked=!!d.ringAuto; ra.disabled=!on; }
+  const yv=$('ldYandexVis'); if(yv){ yv.checked=d.yandexVis!==false; yv.disabled=!on; }
+  const wp=$('ldWeatherPeriodic'); if(wp){ wp.checked=d.weatherPeriodic===true; wp.disabled=!on; }
+  document.querySelectorAll('#tab-ledd [data-ld-wperiod]').forEach(b=>{
+    b.classList.toggle('primary', Number(d.weatherPeriodSec)===Number(b.dataset.ldWperiod));
+    b.disabled=!on || d.weatherPeriodic!==true;
+  });
+  const wd=$('ldWeatherDuration'); if(wd){
+    if(!wd.dataset.touched && d.weatherDurationSec!==undefined && d.weatherDurationSec!==null) wd.value=d.weatherDurationSec;
+    wd.disabled=!on || d.weatherPeriodic!==true;
+  }
+  const rr=$('ldRingRange'); if(rr){
+    if(!rr.dataset.touched && d.ringBrightness!==undefined && d.ringBrightness!==null){ rr.value=d.ringBrightness; $('ldRingVal').textContent=rr.value; }
+    rr.disabled=!on || !!d.ringAuto;
+  }
+  document.querySelectorAll('#tab-ledd [data-ld-clock]').forEach(b=>{
+    b.classList.toggle('primary', d.clockMode===b.dataset.ldClock);
+    b.disabled=!on;
+  });
+  document.querySelectorAll('#tab-ledd [data-ld-vis]').forEach(b=>{
+    b.classList.toggle('primary', d.visualizerMode===b.dataset.ldVis);
+    b.disabled=!on;
+  });
+  document.querySelectorAll('#tab-ledd [data-ld-demo]').forEach(b=>{ b.disabled=!on; });
+  const sb=$('ldStartBtn'), rb=$('ldRestartBtn'), tb=$('ldStopBtn');
+  if(sb) sb.disabled=on || displayMode==='alice';
+  if(rb) rb.disabled=!on || displayMode==='alice';
+  if(tb) tb.disabled=!on;
+}
+async function loadLedd(quiet){
+  try{ const d=await api('/api/ledd'); renderLedd(d); loadDisplayMode(true); }
+  catch(e){ if(!quiet){ toast('Ошибка LED-экрана: '+e.message,'err'); } const g=$('ldStatusGrid'); if(g) g.innerHTML=ldCard('Служба','нет связи',e.message); }
+}
+async function ldPost(body, okMsg){
+  try{
+    const d=await post('/api/ledd',body);
+    if(body && body.ringBrightness!==undefined){ const rr=$('ldRingRange'); if(rr) rr.dataset.touched=''; }
+    if(body && body.weatherDurationSec!==undefined){ const wd=$('ldWeatherDuration'); if(wd) wd.dataset.touched=''; }
+    renderLedd(d);
+    if(okMsg) toast(okMsg,'ok');
+    loadStatus();
+  }catch(e){ toast(e.message,'err'); loadLedd(true); }
+}
+function ldSet(fields){ ldPost(fields, 'LED-экран обновлён'); }
+function ldClock(mode){ ldPost({clockMode:mode}, 'Режим часов: '+ldClockName(mode)); }
+function ldWeatherPeriodicToggle(on){ ldPost({weatherPeriodic:on}, on?'Периодическая погода включена':'Периодическая погода выключена'); }
+function ldWeatherPeriod(sec){ ldPost({weatherPeriodSec:sec}, 'Периодическая погода: каждые '+ldWeatherPeriodLabel(sec)); }
+function ldWeatherDurationApply(){
+  const el=$('ldWeatherDuration'); const v=parseInt(el&&el.value,10);
+  if(!v || v<1 || v>3600){ toast('Длительность: от 1 до 3600 секунд','err'); return; }
+  ldPost({weatherDurationSec:v}, 'Показ погоды: '+v+' с');
+}
+let weatherData=null, weatherBusy=false;
+function ldWeatherRender(d){
+  if(!d) return;
+  weatherData=d;
+  const auto=d.mode==='auto';
+  const chk=$('ldWeatherAuto'); if(chk){ chk.checked=auto; chk.disabled=weatherBusy; }
+  const sel=$('ldWeatherCity');
+  if(sel){
+    const list=d.cities||[];
+    const key=list.map(c=>c.name).join('|');
+    if(sel.dataset.built!==key){
+      sel.innerHTML=list.map(c=>`<option value="${escHtml(c.name)}">${escHtml(c.name)}</option>`).join('');
+      sel.dataset.built=key;
+    }
+    if(d.city && !Array.from(sel.options).some(o=>o.value===d.city)){
+      const o=document.createElement('option'); o.value=d.city; o.textContent=d.city; sel.appendChild(o);
+    }
+    if(d.city) sel.value=d.city;
+    sel.disabled=auto || weatherBusy;
+  }
+  const st=$('ldWeatherStatus');
+  if(st){
+    let txt=(auto?'Автоопределение по IP: ':'Выбран город: ')+(d.city||'—');
+    if(d.hasWeather){
+      txt+=' · '+d.temp+'°C';
+      if(d.updated){
+        const dt=new Date(d.updated*1000);
+        txt+=' · обновлено '+dt.toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'});
+      }
+    } else txt+=' · погода ещё не получена';
+    if(d.source) txt+=' · источник: '+(d.source==='yr.no'?'yr.no (MET Norway)':d.source);
+    if(d.lastError) txt+=' · '+d.lastError;
+    st.textContent=txt;
+  }
+}
+async function loadWeather(quiet){
+  try{ const d=await api('/api/weather'); ldWeatherRender(d); }
+  catch(e){ if(!quiet){ const st=$('ldWeatherStatus'); if(st) st.textContent='Ошибка погоды: '+e.message; } }
+}
+async function ldWeatherPost(body, okMsg){
+  if(weatherBusy) return null;
+  weatherBusy=true;
+  const st=$('ldWeatherStatus'); if(st) st.textContent='Обновляю…';
+  const chk=$('ldWeatherAuto'); if(chk) chk.disabled=true;
+  const sel=$('ldWeatherCity'); if(sel) sel.disabled=true;
+  try{
+    const d=await post('/api/weather',body);
+    weatherBusy=false;
+    ldWeatherRender(d);
+    if(okMsg) toast(okMsg+(d.city?' · '+d.city:''),'ok');
+    if(d.lastError) toast(d.lastError,'err');
+    return d;
+  }catch(e){
+    weatherBusy=false;
+    toast(e.message,'err');
+    await loadWeather(true);
+    return null;
+  }
+}
+function ldWeatherAutoToggle(on){
+  if(on) ldWeatherPost({mode:'auto'}, 'Город определяется автоматически');
+  else {
+    const city=(weatherData&&weatherData.city)||'';
+    if(!city){ toast('Сначала выберите город','err'); loadWeather(true); return; }
+    ldWeatherPost({mode:'manual', city:city}, 'Город выбран вручную');
+  }
+}
+function ldWeatherCityChange(city){ if(city) ldWeatherPost({mode:'manual', city:city}, 'Город выбран'); }
+async function ldWeatherCustomApply(){
+  const inp=$('ldWeatherCustom'); const city=((inp&&inp.value)||'').trim();
+  if(!city){ toast('Введите название города','err'); return; }
+  const d=await ldWeatherPost({mode:'manual', city:city}, 'Город выбран');
+  if(d && inp) inp.value='';
+}
+function ldWeatherRefresh(){ ldWeatherPost({action:'refresh'}, 'Погода обновлена'); }
+function ldVisMode(mode){ ldPost({visualizerMode:mode}, 'Визуализация: '+ldVisName(mode)); }
+function ldDemo(name){ ldPost({demo:name}, name==='none'?'Демо остановлено':'Анимация запущена'); }
+function ldYandexVisToggle(on){ ldPost({yandexVis:on}, on?'Эквалайзер Яндекс Музыки включён':'Эквалайзер Яндекс Музыки выключен'); }
+function ldRingAutoToggle(on){
+  if(on) ldPost({ringBrightness:-1}, 'Яркость кольца: авто');
+  else ldPost({ringBrightness:parseInt($('ldRingRange').value,10)||0}, 'Яркость кольца: вручную');
+}
+function ldRingApply(){ ldPost({ringBrightness:parseInt($('ldRingRange').value,10)||0}, 'Яркость кольца применена'); }
+function ldNotify(){ const t=($('ldNotifyText').value||'').trim(); if(!t){ toast('Введите текст','err'); return; } ldPost({notifyText:t, notifyMs:6000}, 'Надпись отправлена'); }
+function ldRingFlash(hex){ ldPost({ringFlash:hex, ringFlashMs:3000}, 'Вспышка кольца'); }
+async function ldService(action){
+  if(action==='stop' && !confirm('Остановить station-ledd и вернуть LED-экран штатной Алисе?')) return;
+  try{ const d=await post('/api/ledd',{service:action}); renderLedd(d); toast(action==='stop'?'Экран переключён на Алису':('station-ledd: '+action),'ok'); await loadDisplayMode(true); loadStatus(); }
+  catch(e){ toast('Ошибка службы: '+e.message,'err'); loadLedd(true); }
+}
+function applyLed(auto, brightness, lux){
+  const chk=$('ledAuto'), lr=$('ledRange'), btn=$('ledApplyBtn'), lx=$('ledLux');
+  if(chk) chk.checked=!!auto;
+  if(lr){
+    if((!lr.dataset.touched || auto) && brightness!==undefined && brightness!==null && !isNaN(parseInt(brightness))){ lr.value=parseInt(brightness); $('ledVal').textContent=lr.value; }
+    lr.disabled=!!auto;
+  }
+  if(btn) btn.disabled=!!auto;
+  if(lx){ const lv=parseFloat(lux); lx.textContent='Датчик света: '+(isNaN(lv)?0:lv).toFixed(1)+' лк'+(auto?' · яркость '+(brightness??'—'):''); }
+}
+async function loadLed(){
+  try{ const d=await api('/api/led'); applyLed(!!d.auto, d.brightness, d.lux); }
+  catch(e){ const lx=$('ledLux'); if(lx) lx.textContent='Ошибка LED: '+e.message; }
+}
+async function toggleLedAuto(on){
+  try{
+    const d=await post('/api/led',{auto:!!on});
+    applyLed(!!d.auto, d.brightness, d.lux);
+    toast(d.auto?'Автояркость включена':'Автояркость выключена','ok');
+    loadStatus();
+  }catch(e){ toast('Ошибка автояркости: '+e.message,'err'); loadLed(); }
+}
+async function saveLed(){
+  const v=parseInt($('ledRange').value);
+  try{
+    const d=await post('/api/led',{brightness:v});
+    $('ledRange').dataset.touched='';
+    applyLed(false, d.brightness, d.lux);
+    toast('Яркость: '+v,'ok');
+  }catch(e){ toast(e.message,'err'); }
+}
+async function changePass(){
+  const p=$('newPass').value; if(p.length<4){ toast('Минимум 4 символа','err'); return; }
+  try{ await post('/api/password',{password:p}); toast('Пароль изменён (логин admin)','ok'); $('newPass').value=''; }catch(e){ toast(e.message,'err'); }
+}
+async function restartBridge(){ try{ toast('Перезапуск моста…'); await post('/api/restart',{target:'bridge'}); toast('Мост перезапущен','ok'); loadStatus(); }catch(e){ toast(e.message,'err'); } }
+async function restartMedia(){ try{ await post('/api/restart',{target:'mediadaemon'}); toast('MediaDaemon перезапущен','ok'); }catch(e){ toast(e.message,'err'); } }
+async function rebootStation(){ if(!confirm('Точно перезагрузить станцию?')) return; try{ await post('/api/reboot',{}); toast('Станция перезагружается…','ok'); }catch(e){ toast(e.message,'err'); } }
+document.addEventListener('keydown', e=>{
+  if(!$('tab-remote').classList.contains('active')) return;
+  const t=e.target.tagName; if(t==='INPUT'||t==='TEXTAREA'||t==='SELECT') return;
+  const map={ArrowUp:'up',ArrowDown:'down',ArrowLeft:'left',ArrowRight:'right',Enter:'ok',Backspace:'back',Escape:'back',' ':'play_pause',PageUp:'vol_up',PageDown:'vol_down',m:'mute',M:'mute',h:'home',H:'home'};
+  if(map[e.key]){ e.preventDefault(); key(map[e.key]); }
+});
+applyTheme(currentThemePref(), false);
+(async function(){
+  try{ const s=await api('/api/session'); if(s.authenticated) startApp(); else showLogin(); }
+  catch(e){ showLogin(); }
+})();
+</script>
+</body>
+</html>
