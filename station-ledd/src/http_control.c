@@ -174,6 +174,19 @@ void handle_http_control(int cfd, const char *body) {
         log_msg("api clockMode -> %s", clock_mode_name(cm));
     }
 
+    if (json_get_str(body, "visualizerMode", sval, sizeof(sval))) {
+        VisualizerMode vm = VIS_BARS;
+        if (strcmp(sval, "dots") == 0) vm = VIS_DOTS;
+        else if (strcmp(sval, "mirror") == 0) vm = VIS_MIRROR;
+        else if (strcmp(sval, "wave") == 0) vm = VIS_WAVE;
+        else if (strcmp(sval, "charlotte") == 0) vm = VIS_CHARLOTTE;
+        write_cfg_int(CFG_VIS_MODE_PATH, (int)vm);
+        pthread_mutex_lock(&g_state.mtx);
+        g_state.visualizer_mode = vm;
+        pthread_mutex_unlock(&g_state.mtx);
+        log_msg("api visualizerMode -> %s", visualizer_mode_name(vm));
+    }
+
     if (json_get_str(body, "demo", sval, sizeof(sval))) {
         DemoMode mode = parse_demo_mode(sval);
         state_set_demo(mode, t);

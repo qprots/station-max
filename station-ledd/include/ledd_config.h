@@ -16,6 +16,7 @@
 #define CFG_MATRIX_OFF_PATH "/data/adb/ledd/matrix_off"
 #define CFG_RING_OFF_PATH "/data/adb/ledd/ring_off"
 #define CFG_CLOCK_MODE_PATH "/data/adb/ledd/clock_mode"
+#define CFG_VIS_MODE_PATH "/data/adb/ledd/vis_mode"
 #define CFG_YANDEX_VIS_PATH "/data/adb/ledd/yandex_vis"
 #define NOW_PLAYING_PATH "/data/adb/ledd/now_playing"
 #define ALICE_STATE_PATH "/data/adb/ledd/alice_state"

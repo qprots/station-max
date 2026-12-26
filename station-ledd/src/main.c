@@ -48,6 +48,8 @@ static void parse_cli_args(int argc, char **argv, CliOptions *opt) {
         } else if (strcmp(argv[i], "--flip-demo") == 0) {
             opt->flip_demo = 1;
             opt->demo_sec = 12;
+        } else if (strcmp(argv[i], "--vis-preview") == 0) {
+            opt->vis_preview = 1;
         }
     }
 }
@@ -85,6 +87,7 @@ int main(int argc, char **argv) {
     if (opt.preview)          { run_chibi_preview(); return 0; }
     if (opt.aquarium_preview) { run_aquarium_preview(); return 0; }
     if (opt.flip_preview)     { run_flip_preview(); return 0; }
+    if (opt.vis_preview)      { run_vis_preview(); return 0; }
 
     signal(SIGTERM, on_sig);
     signal(SIGINT, on_sig);

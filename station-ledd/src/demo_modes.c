@@ -142,6 +142,7 @@ void update_demo_snapshot(const CliOptions *opt, uint64_t t_ms, uint64_t start_m
         s->active = 1;
         pthread_mutex_lock(&g_state.mtx);
         int off = g_state.utc_offset_sec;
+        s->visualizer_mode = g_state.visualizer_mode;
         pthread_mutex_unlock(&g_state.mtx);
         get_local_hhmmss(off, &s->hh, &s->mm, &s->ss);
         snprintf(s->track, sizeof(s->track), "CHARLOTTE LIVE");

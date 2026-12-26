@@ -41,7 +41,7 @@ void compose_matrix(MatrixFrame out, const RenderSnapshot *s,
                 else if (s->clock_mode == CLOCK_CHARLOTTE) render_flip_clock(clk, s->hh, s->mm, s->ss, t_ms);
                 else render_clock(clk, s->hh, s->mm, t_ms);
             }
-            if (b->media > 0.001f && b->weather < 0.999f) render_visualizer(vis, s->track, s->bands, s->peaks, t_ms);
+            if (b->media > 0.001f && b->weather < 0.999f) render_visualizer(vis, s->track, s->visualizer_mode, s->bands, s->peaks, t_ms);
             if (b->weather > 0.001f) render_weather_matrix(wm, s->weather_temp, s->weather_code, s->weather_is_day, t_ms);
         }
         if (b->notify > 0.001f && !s->timer_ringing) render_notify_or_canvas_matrix(nm, s, t_ms);

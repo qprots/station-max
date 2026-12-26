@@ -31,6 +31,12 @@ void state_init(void) {
     int yv = 1;
     if (read_manual_cfg(CFG_YANDEX_VIS_PATH, 0, 1, &yv)) g_state.yandex_vis = yv;
     else g_state.yandex_vis = 1;
+    int vm = VIS_BARS;
+    if (read_manual_cfg(CFG_VIS_MODE_PATH, VIS_BARS, VIS_CHARLOTTE, &vm)) {
+        g_state.visualizer_mode = (VisualizerMode)vm;
+    } else {
+        g_state.visualizer_mode = VIS_BARS;
+    }
     g_state.weather_auto_peek = 1;
     g_state.api_demo_mode = DEMO_NONE;
     g_state.bt_overlay_kind = BT_OV_NONE;
@@ -91,6 +97,14 @@ const char *clock_mode_name(ClockMode m) {
     return "classic";
 }
 
+const char *visualizer_mode_name(VisualizerMode m) {
+    if (m == VIS_DOTS) return "dots";
+    if (m == VIS_MIRROR) return "mirror";
+    if (m == VIS_WAVE) return "wave";
+    if (m == VIS_CHARLOTTE) return "charlotte";
+    return "bars";
+}
+
 void state_take_snapshot(uint64_t t_ms, int vol_chibi_busy, RenderSnapshot *out) {
     memset(out, 0, sizeof(*out));
     pthread_mutex_lock(&g_state.mtx);
@@ -121,6 +135,7 @@ void state_take_snapshot(uint64_t t_ms, int vol_chibi_busy, RenderSnapshot *out)
     snprintf(out->bt_dev, sizeof(out->bt_dev), "%s", g_state.bt_device);
     out->bt_kind = (t_ms < g_state.bt_overlay_until_ms) ? g_state.bt_overlay_kind : BT_OV_NONE;
     out->clock_mode = g_state.clock_mode;
+    out->visualizer_mode = g_state.visualizer_mode;
     out->api_demo = (t_ms < g_state.api_demo_until_ms) ? g_state.api_demo_mode : DEMO_NONE;
     out->timer_active = g_state.timer_active;
     out->timer_ringing = g_state.timer_ringing;

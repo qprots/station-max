@@ -452,6 +452,17 @@ pre{background:#0a111c;border:1px solid var(--line);border-radius:10px;padding:1
     <p class="small-note" style="margin-bottom:0">Когда включено, во время Яндекс Музыки на LED-экране показываются название/исполнитель (из Quasar Bridge) и графический эквалайзер. Если выключено — остаются часы. На Trendy и другие плееры не влияет.</p>
   </div>
   <div class="card" style="margin-top:12px">
+    <h3>Визуализация музыки (эквалайзер)</h3>
+    <div class="row">
+      <button class="btn" data-ld-vis="bars" onclick="ldVisMode('bars')">Столбики</button>
+      <button class="btn" data-ld-vis="dots" onclick="ldVisMode('dots')">Точки</button>
+      <button class="btn" data-ld-vis="mirror" onclick="ldVisMode('mirror')">Зеркало</button>
+      <button class="btn" data-ld-vis="wave" onclick="ldVisMode('wave')">Волна</button>
+      <button class="btn" data-ld-vis="charlotte" onclick="ldVisMode('charlotte')">Шарлотта танцует</button>
+    </div>
+    <p class="small-note" style="margin-bottom:0">Стиль применяется ко всем плеерам (Яндекс Музыка, Trendy и др.) и сохраняется после перезагрузки. <b>Столбики</b> — классический 25-полосный эквалайзер, <b>Точки</b> — 8-полосная LED-сетка, <b>Зеркало</b> — симметричный спектр, <b>Волна</b> — плавная светящаяся кривая, <b>Шарлотта танцует</b> — чиби-Шарлотта танцует в темпе музыки, по бокам — спектр (название трека показывается в остальных режимах и в панели).</p>
+  </div>
+  <div class="card" style="margin-top:12px">
     <h3>Режим часов</h3>
     <div class="row">
       <button class="btn" data-ld-clock="classic" onclick="ldClock('classic')">Классические</button>
@@ -1162,6 +1173,7 @@ function logAutoToggle(){
 }
 function escHtml(s){ return String(s===undefined||s===null?'':s).replace(/[&<>"']/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
 function ldClockName(c){ return {classic:'Классические', aquarium:'Аквариум', charlotte:'Перекидные', weather:'Погода'}[c]||c||'—'; }
+function ldVisName(v){ return {bars:'Столбики', dots:'Точки', mirror:'Зеркало', wave:'Волна', charlotte:'Шарлотта танцует'}[v]||v||'—'; }
 function ldCard(label,value,sub=''){ return `<div class="card"><div class="label">${label}</div><div class="value">${value}</div>${sub?`<div class="small-note">${sub}</div>`:''}</div>`; }
 function renderDisplayMode(d){
   if(d && d.mode) displayMode=(d.mode==='alice')?'alice':'charlotte';
@@ -1214,6 +1226,7 @@ function renderLedd(d){
       grid.innerHTML =
         ldCard('Служба', on?'работает':'остановлена', 'PID '+(d.pid||'—')+' · порт 8766') +
         ldCard('Часы', ldClockName(d.clockMode), 'Датчик света: '+Number(d.alsLux||0).toFixed(2)+' лк') +
+        ldCard('Эквалайзер', ldVisName(d.visualizerMode), 'Стиль визуализации музыки') +
         ldCard('Экран', vu, track) +
         ldCard('Матрица', matrix, 'Вкладка «Система» управляет яркостью/авто') +
         ldCard('Кольцо', ring, 'Кольцо 24 LED') +
@@ -1231,6 +1244,10 @@ function renderLedd(d){
   }
   document.querySelectorAll('#tab-ledd [data-ld-clock]').forEach(b=>{
     b.classList.toggle('primary', d.clockMode===b.dataset.ldClock);
+    b.disabled=!on;
+  });
+  document.querySelectorAll('#tab-ledd [data-ld-vis]').forEach(b=>{
+    b.classList.toggle('primary', d.visualizerMode===b.dataset.ldVis);
     b.disabled=!on;
   });
   document.querySelectorAll('#tab-ledd [data-ld-demo]').forEach(b=>{ b.disabled=!on; });
@@ -1254,6 +1271,7 @@ async function ldPost(body, okMsg){
 }
 function ldSet(fields){ ldPost(fields, 'LED-экран обновлён'); }
 function ldClock(mode){ ldPost({clockMode:mode}, 'Режим часов: '+ldClockName(mode)); }
+function ldVisMode(mode){ ldPost({visualizerMode:mode}, 'Визуализация: '+ldVisName(mode)); }
 function ldDemo(name){ ldPost({demo:name}, name==='none'?'Демо остановлено':'Анимация запущена'); }
 function ldYandexVisToggle(on){ ldPost({yandexVis:on}, on?'Эквалайзер Яндекс Музыки включён':'Эквалайзер Яндекс Музыки выключен'); }
 function ldRingAutoToggle(on){

@@ -1,8 +1,6 @@
 #include <math.h>
-#include <stdio.h>
 #include "ledd_config.h"
 #include "ledd_render.h"
-#include "ledd_text.h"
 #include "res_digits.h"
 
 void render_clock(MatrixFrame frame, int hh, int mm, uint64_t t_ms) {
@@ -28,51 +26,4 @@ void render_clock(MatrixFrame frame, int hh, int mm, uint64_t t_ms) {
     frame[5][12] = cval;
     frame[10][12] = cval;
     frame[11][12] = cval;
-}
-
-void render_visualizer(MatrixFrame frame, const char *track,
-                       const float bands[MATRIX_W], const float peaks[MATRIX_W], uint64_t t_ms) {
-    char scroll_str[280];
-    if (track && track[0]) {
-        snprintf(scroll_str, sizeof(scroll_str), "%s   ", track);
-    } else {
-        snprintf(scroll_str, sizeof(scroll_str), "\xE2\x99\xAA MUSIC   ");
-    }
-
-    /* Visualizer mode: full-width track marquee on top, equalizer below.
-       No clock here: the track title is the focus and gets all 25 columns. */
-    int msg_px = measure_text_px(scroll_str);
-    if (msg_px <= 0) msg_px = 1;
-    int scroll = (int)((t_ms / 90ULL) % (uint64_t)msg_px);
-    draw_text_5px_clipped(frame, scroll_str, -scroll, 0, 0, MATRIX_W - 1, 255);
-    if (-scroll + msg_px <= MATRIX_W - 1) {
-        draw_text_5px_clipped(frame, scroll_str, -scroll + msg_px, 0, 0, MATRIX_W - 1, 255);
-    }
-
-    for (int x = 0; x < MATRIX_W; x++) {
-        float bv = isfinite(bands[x]) ? bands[x] : 0.0f;
-        float pv = isfinite(peaks[x]) ? peaks[x] : 0.0f;
-        if (bv < 0.0f) bv = 0.0f;
-        if (pv < 0.0f) pv = 0.0f;
-        float h = bv * 10.0f;
-        int full = (int)floorf(h);
-        float frac = h - (float)full;
-        if (full < 0) full = 0;
-        if (full > 10) {
-            full = 10;
-            frac = 0.0f;
-        }
-        for (int row = 0; row < full; row++) {
-            frame[15 - row][x] = (uint8_t)(100 + (row * 135) / 9);
-        }
-        if (full < 10 && frac > 0.08f) {
-            uint8_t v = (uint8_t)(frac * 220.0f);
-            if (v > frame[15 - full][x]) frame[15 - full][x] = v;
-        }
-        int pk = (int)roundf(pv * 9.0f);
-        if (pk > 0) {
-            if (pk > 9) pk = 9;
-            frame[15 - pk][x] = 255;
-        }
-    }
 }

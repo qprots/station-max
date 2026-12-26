@@ -50,6 +50,7 @@ void handle_http_status(int cfd) {
     float audio_rms;
     CharlotteState ch_state;
     ClockMode clock_mode;
+    VisualizerMode visualizer_mode;
     float lux;
     char track[256], track_esc[512];
     char bt_dev[128], bt_dev_esc[256];
@@ -66,6 +67,7 @@ void handle_http_status(int cfd) {
     lux = g_state.als_lux;
     ch_state = g_state.charlotte_state;
     clock_mode = g_state.clock_mode;
+    visualizer_mode = g_state.visualizer_mode;
     media_playing = g_state.media_playing;
     media_playing_other = g_state.media_playing_other;
     media_playing_yandex = g_state.media_playing_yandex;
@@ -93,7 +95,7 @@ void handle_http_status(int cfd) {
         "\"track\":\"%s\",\"alsLux\":%.2f,"
         "\"matrixAuto\":%s,\"matrixBrightness\":%d,\"matrixManual\":%d,\"matrixEnabled\":%s,"
         "\"ringAuto\":%s,\"ringBrightness\":%d,\"ringManual\":%d,\"ringEnabled\":%s,"
-        "\"clockMode\":\"%s\","
+        "\"clockMode\":\"%s\",\"visualizerMode\":\"%s\","
         "\"charlotteState\":\"%s\","
         "\"btPairing\":%s,\"btConnected\":%s,\"btDevice\":\"%s\","
         "\"yandexVis\":%s,\"mediaPlayingYandex\":%s,\"mediaPlayingOther\":%s}",
@@ -103,7 +105,7 @@ void handle_http_status(int cfd) {
         track_esc, lux,
         (mat_man < 0) ? "true" : "false", fb4, mat_man, mat_off ? "false" : "true",
         (ring_man < 0) ? "true" : "false", fb5, ring_man, ring_off ? "false" : "true",
-        clock_mode_name(clock_mode),
+        clock_mode_name(clock_mode), visualizer_mode_name(visualizer_mode),
         charlotte_state_name(ch_state),
         bt_pair ? "true" : "false", bt_conn ? "true" : "false", bt_dev_esc,
         yandex_vis ? "true" : "false", media_playing_yandex ? "true" : "false",

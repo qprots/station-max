@@ -15,7 +15,7 @@ void render_ring_charlotte(RingFrame rgb, CharlotteState ch_state,
                            const float bands[MATRIX_W], uint64_t t_ms);
 
 void render_clock(MatrixFrame frame, int hh, int mm, uint64_t t_ms);
-void render_visualizer(MatrixFrame frame, const char *track,
+void render_visualizer(MatrixFrame frame, const char *track, VisualizerMode mode,
                        const float bands[MATRIX_W], const float peaks[MATRIX_W], uint64_t t_ms);
 void render_bt_matrix(MatrixFrame frame, BtOverlayKind kind, uint64_t t_ms);
 void render_cal_matrix(MatrixFrame frame, uint64_t t_ms);
@@ -46,5 +46,6 @@ void compose_ring(RingFrame out, const RenderSnapshot *s,
 
 void run_chibi_preview(void);
 void run_vol_preview(void);
+void run_vis_preview(void);
 
 #endif /* LEDD_RENDER_H */

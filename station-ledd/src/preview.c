@@ -1,3 +1,4 @@
+#include <math.h>
 #include <stdio.h>
 #include <string.h>
 #include "ledd_aquarium.h"
@@ -165,5 +166,39 @@ void run_flip_preview(void) {
         memset(ff, 0, sizeof(ff));
         flip_clock_render_scene(ff, &st, ss, t_ms);
         print_ascii_frame("FLIP", titles[k], ff);
+    }
+}
+
+void run_vis_preview(void) {
+    static const struct {
+        VisualizerMode mode;
+        const char *name;
+    } modes[5] = {
+        { VIS_BARS,      "BARS" },
+        { VIS_DOTS,      "DOTS" },
+        { VIS_MIRROR,    "MIRROR" },
+        { VIS_WAVE,      "WAVE" },
+        { VIS_CHARLOTTE, "CHARLOTTE DANCE" }
+    };
+    for (int m = 0; m < 5; m++) {
+        int frames = (modes[m].mode == VIS_CHARLOTTE) ? 4 : 2;
+        for (int k = 0; k < frames; k++) {
+            uint64_t t_ms = (uint64_t)(k * 170);
+            MatrixFrame vf;
+            memset(vf, 0, sizeof(vf));
+            float bands[MATRIX_W], peaks[MATRIX_W];
+            float tf = (float)t_ms * 0.006f;
+            for (int x = 0; x < MATRIX_W; x++) {
+                float env = 0.55f + 0.45f * cosf(((float)x - 4.0f) * 0.11f);
+                float v = 0.12f + 0.78f * fabsf(sinf(tf + (float)x * 0.34f)) * env;
+                if (x < 5) v = fmaxf(v, 0.55f + 0.35f * fabsf(sinf(tf * 1.7f)));
+                bands[x] = fminf(1.0f, v);
+                peaks[x] = fminf(1.0f, bands[x] + 0.12f);
+            }
+            render_visualizer(vf, "TEST TRACK - ARTIST", modes[m].mode, bands, peaks, t_ms);
+            char title[48];
+            snprintf(title, sizeof(title), "%s t=%llums", modes[m].name, (unsigned long long)t_ms);
+            print_ascii_frame("VIS", title, vf);
+        }
     }
 }

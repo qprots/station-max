@@ -40,6 +40,14 @@ typedef enum {
 } ClockMode;
 
 typedef enum {
+    VIS_BARS = 0,
+    VIS_DOTS = 1,
+    VIS_MIRROR = 2,
+    VIS_WAVE = 3,
+    VIS_CHARLOTTE = 4
+} VisualizerMode;
+
+typedef enum {
     BT_OV_NONE = 0,
     BT_OV_PAIRING = 1,
     BT_OV_CONNECTED = 2,
@@ -92,6 +100,7 @@ typedef struct {
     int matrix_off;
     int ring_off;
     ClockMode clock_mode;
+    VisualizerMode visualizer_mode;
     DemoMode api_demo_mode;
     uint64_t api_demo_until_ms;
     int bt_pairing;
@@ -145,6 +154,7 @@ typedef struct {
     BtOverlayKind bt_kind;
     int cal_show;
     ClockMode clock_mode;
+    VisualizerMode visualizer_mode;
     DemoMode api_demo;
     char bt_dev[128];
     int timer_active;
@@ -190,6 +200,7 @@ typedef struct {
     int aquarium_demo;
     int flip_preview;
     int flip_demo;
+    int vis_preview;
 } CliOptions;
 
 #endif /* LEDD_TYPES_H */
