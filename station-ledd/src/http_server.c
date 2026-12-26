@@ -44,6 +44,7 @@ void send_http_json(int fd, int status, const char *status_text, const char *bod
 
 void handle_http_status(int cfd) {
     int vol, mic_muted, fb4, fb5, mat_man, ring_man, mat_off, ring_off, media_playing;
+    int media_playing_other, media_playing_yandex, yandex_vis;
     int bt_pair, bt_conn, audio_sustained, audio_media_stream;
     uint64_t last_audio_ms;
     float audio_rms;
@@ -66,6 +67,9 @@ void handle_http_status(int cfd) {
     ch_state = g_state.charlotte_state;
     clock_mode = g_state.clock_mode;
     media_playing = g_state.media_playing;
+    media_playing_other = g_state.media_playing_other;
+    media_playing_yandex = g_state.media_playing_yandex;
+    yandex_vis = g_state.yandex_vis;
     audio_sustained = g_state.audio_sustained;
     audio_media_stream = g_state.audio_media_stream;
     last_audio_ms = g_state.last_audio_ms;
@@ -82,7 +86,7 @@ void handle_http_status(int cfd) {
     uint64_t now_t = now_ms();
     int audio_live = (last_audio_ms > 0) && ((now_t - last_audio_ms) < 1500ULL);
     int vu_active = media_playing || audio_media_stream || audio_sustained || audio_live;
-    char resp[2048];
+    char resp[3072];
     snprintf(resp, sizeof(resp),
         "{\"ok\":true,\"vol\":%d,\"volMax\":%d,\"micMuted\":%s,\"mediaPlaying\":%s,"
         "\"vuActive\":%s,\"audioRms\":%.4f,\"audioSustained\":%s,\"audioMediaStream\":%s,"
@@ -91,7 +95,8 @@ void handle_http_status(int cfd) {
         "\"ringAuto\":%s,\"ringBrightness\":%d,\"ringManual\":%d,\"ringEnabled\":%s,"
         "\"clockMode\":\"%s\","
         "\"charlotteState\":\"%s\","
-        "\"btPairing\":%s,\"btConnected\":%s,\"btDevice\":\"%s\"}",
+        "\"btPairing\":%s,\"btConnected\":%s,\"btDevice\":\"%s\","
+        "\"yandexVis\":%s,\"mediaPlayingYandex\":%s,\"mediaPlayingOther\":%s}",
         vol, VOL_STEPS, mic_muted ? "true" : "false", media_playing ? "true" : "false",
         vu_active ? "true" : "false", (double)audio_rms,
         audio_sustained ? "true" : "false", audio_media_stream ? "true" : "false",
@@ -100,7 +105,9 @@ void handle_http_status(int cfd) {
         (ring_man < 0) ? "true" : "false", fb5, ring_man, ring_off ? "false" : "true",
         clock_mode_name(clock_mode),
         charlotte_state_name(ch_state),
-        bt_pair ? "true" : "false", bt_conn ? "true" : "false", bt_dev_esc);
+        bt_pair ? "true" : "false", bt_conn ? "true" : "false", bt_dev_esc,
+        yandex_vis ? "true" : "false", media_playing_yandex ? "true" : "false",
+        media_playing_other ? "true" : "false");
     send_http_json(cfd, 200, "OK", resp);
 }
 

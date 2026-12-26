@@ -28,6 +28,9 @@ void state_init(void) {
     } else {
         g_state.clock_mode = CLOCK_CLASSIC;
     }
+    int yv = 1;
+    if (read_manual_cfg(CFG_YANDEX_VIS_PATH, 0, 1, &yv)) g_state.yandex_vis = yv;
+    else g_state.yandex_vis = 1;
     g_state.weather_auto_peek = 1;
     g_state.api_demo_mode = DEMO_NONE;
     g_state.bt_overlay_kind = BT_OV_NONE;
@@ -100,7 +103,10 @@ void state_take_snapshot(uint64_t t_ms, int vol_chibi_busy, RenderSnapshot *out)
     int bt_audio = g_state.bt_connected && g_state.audio_sustained && audio_live;
     /* Do not trust stale media_session state alone (paused VLC keeps state=3):
        VU meter is shown only while real audio is present on the loopback. */
-    out->active = ((g_state.media_playing || g_state.audio_media_stream) && audio_present) || bt_audio;
+    int allow_media = g_state.media_playing_other ||
+                      (g_state.media_playing_yandex && g_state.yandex_vis) ||
+                      (g_state.audio_media_stream && !g_state.media_playing_yandex);
+    out->active = (allow_media && audio_present) || bt_audio;
     out->vol_lvl = g_state.vol_level;
     out->vol_show = (t_ms < g_state.vol_overlay_until_ms) || vol_chibi_busy;
     out->vol_bounce = g_state.vol_bounce_ms;

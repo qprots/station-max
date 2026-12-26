@@ -19,13 +19,13 @@ import (
 	"sync"
 	"time"
 
+	"github.com/coder/websocket"
 	common "github.com/freequasar/quasar-go-genproto/proto/alice/megamind/protos/common"
 	directives "github.com/freequasar/quasar-go-genproto/proto/alice/protos/api/alicekit/directives"
 	request "github.com/freequasar/quasar-go-genproto/proto/alice/protos/api/alicekit/events/alice_request"
 	response "github.com/freequasar/quasar-go-genproto/proto/alice/protos/api/alicekit/events/alice_response"
 	header "github.com/freequasar/quasar-go-genproto/proto/alice/protos/api/alicekit/events/common/event_header"
 	client "github.com/freequasar/quasar-go-genproto/proto/alice/protos/api/alicekit/protocol/client"
-	"github.com/coder/websocket"
 	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/types/known/structpb"
 
@@ -1547,8 +1547,8 @@ func (n *Native) maybeHandleSoundCloudCallback(e *client.TClientMessage_TEvent, 
 		ctx:     pctx,
 		cancel:  cancel,
 		isText:  true,
-		local:  true,
-		route:  "playback",
+		local:   true,
+		route:   "playback",
 	}
 	n.mu.Lock()
 	if n.requests[id] != nil {
@@ -1718,6 +1718,9 @@ func (n *Native) startSoundCloudPlayback(p *nativeRequest, tracks []SoundCloudTr
 	n.mu.Unlock()
 
 	dir, err := n.SoundCloud.MakeAudioPlayDirective(first, streamID, baseURL)
+	if err == nil {
+		updateNowPlayingFromMeta(first.Title, first.Artist)
+	}
 	if err != nil {
 		n.discardSound(p)
 		_ = n.sendCancel(p.ctx, p.id)

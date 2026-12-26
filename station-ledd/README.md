@@ -33,3 +33,13 @@ SDK-патч громкости и post-boot скрипты.
 При воспроизведении музыки (MediaSession/MetaPoll, например Trendy) `render_visualizer`
 показывает бегущее название трека на всю ширину верхней строки (25 px) и эквалайзер
 в нижних 10 строках. Часы в этом режиме убраны, чтобы не пересекались с названием трека.
+
+## Яндекс Музыка на LED-экране
+
+Когда активна медиасессия `com.yandex.io.sdk`/`com.yandex.tv.music` (state=3),
+`meta_poll.c` берёт название и исполнителя из `/data/adb/ledd/now_playing`
+(файл пишет Quasar Bridge из `audio_play.metadata.title/subtitle`, fallback для
+`description=null, null, null` в MediaSession). Эквалайзер работает из того же
+ALSA loopback, что и для Trendy. Переключатель `/data/adb/ledd/yandex_vis`
+(1/0, по умолчанию 1) управляется из панели `POST /api/ledd {"yandexVis":true|false}`
+и из `/control`; при 0 во время Яндекс Музыки остаются часы, Trendy не затрагивается.

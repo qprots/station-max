@@ -179,6 +179,13 @@ void handle_http_control(int cfd, const char *body) {
         state_set_demo(mode, t);
         log_msg("api demo -> %s (%d)", sval, (int)mode);
     }
+    if (json_get_bool(body, "yandexVis", &bval)) {
+        pthread_mutex_lock(&g_state.mtx);
+        g_state.yandex_vis = bval ? 1 : 0;
+        pthread_mutex_unlock(&g_state.mtx);
+        write_cfg_int(CFG_YANDEX_VIS_PATH, bval ? 1 : 0);
+        log_msg("api yandexVis -> %d", bval ? 1 : 0);
+    }
     if (need_bl) apply_brightness(0);
 
     if (json_get_bool(body, "reboot", &bval) && bval) {

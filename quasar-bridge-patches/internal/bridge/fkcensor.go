@@ -29,18 +29,18 @@ import (
 )
 
 const (
-	defaultFkCensorListURL      = "https://raw.githubusercontent.com/fcensor-data/FkCensorData/refs/heads/main/list_v2.json"
-	defaultFkCensorCachePath    = "/data/quasar-bridge/fkcensor_cache.json"
-	defaultFkCensorRefreshMins  = 20
-	defaultFkCensorTimeoutMS    = 15000
-	fkCensorMaxListBytes        = 32 << 20
-	fkCensorFormatProbeBytes    = 32
-	fkCensorAudioFormatMP3      = "MP3"
-	fkCensorAudioFormatFLAC     = "FLAC"
-	fkCensorAudioFormatAAC      = "AAC"
-	fkCensorAudioPrefix         = "/fkc-audio/"
-	fkCensorMinRefreshInterval  = 1 * time.Minute
-	fkCensorMaxRefreshInterval  = 24 * time.Hour
+	defaultFkCensorListURL     = "https://raw.githubusercontent.com/fcensor-data/FkCensorData/refs/heads/main/list_v2.json"
+	defaultFkCensorCachePath   = "/data/quasar-bridge/fkcensor_cache.json"
+	defaultFkCensorRefreshMins = 20
+	defaultFkCensorTimeoutMS   = 15000
+	fkCensorMaxListBytes       = 32 << 20
+	fkCensorFormatProbeBytes   = 32
+	fkCensorAudioFormatMP3     = "MP3"
+	fkCensorAudioFormatFLAC    = "FLAC"
+	fkCensorAudioFormatAAC     = "AAC"
+	fkCensorAudioPrefix        = "/fkc-audio/"
+	fkCensorMinRefreshInterval = 1 * time.Minute
+	fkCensorMaxRefreshInterval = 24 * time.Hour
 )
 
 // FkCensorConfig controls uncensored music catalog synchronization and local audio proxying.
@@ -147,11 +147,11 @@ type FkCensorMatch struct {
 }
 
 type fkcIndex struct {
-	byID       map[string]FkCensorTrack
-	tracks     []FkCensorTrack
-	albums     []FkCensorAlbum
-	etag       string
-	loadedAt   time.Time
+	byID     map[string]FkCensorTrack
+	tracks   []FkCensorTrack
+	albums   []FkCensorAlbum
+	etag     string
+	loadedAt time.Time
 }
 
 // FkCensorCatalog maintains an in-memory index of FkCensorData tracks/albums
@@ -321,9 +321,9 @@ type rawListV2 struct {
 }
 
 type rawSourceV2 struct {
-	Albums         map[string]rawAlbumV2   `json:"albums"`
-	Tracks         map[string]rawTrackV2   `json:"tracks"`
-	TracksStorages []rawTracksStorageV2    `json:"tracksStorages"`
+	Albums         map[string]rawAlbumV2 `json:"albums"`
+	Tracks         map[string]rawTrackV2 `json:"tracks"`
+	TracksStorages []rawTracksStorageV2  `json:"tracksStorages"`
 }
 
 type rawArtistRefV2 struct {
@@ -339,10 +339,10 @@ type rawTrackV2 struct {
 }
 
 type rawAlbumV2 struct {
-	Title    string             `json:"title"`
-	Artists  []rawArtistRefV2   `json:"artists"`
-	CoverURI string             `json:"coverUri"`
-	Volumes  [][]rawVolumeItem  `json:"volumes"`
+	Title    string            `json:"title"`
+	Artists  []rawArtistRefV2  `json:"artists"`
+	CoverURI string            `json:"coverUri"`
+	Volumes  [][]rawVolumeItem `json:"volumes"`
 }
 
 type rawVolumeItem struct {
@@ -1309,6 +1309,7 @@ func (n *Native) prepareFkCensorPlaybackAtOffset(p *nativeRequest, track FkCenso
 	if err != nil {
 		return err
 	}
+	updateNowPlayingFromMeta(track.Title, strings.Join(track.Artists, ", "))
 	format := cExtractFormatFromDirective(dir)
 	req := sound.Request{
 		URL:      n.FkCensor.LocalTrackURL(baseURL, track.ID, format),
@@ -1876,6 +1877,7 @@ func (n *Native) prepareQueueItemPlaybackAtOffset(p *nativeRequest, item playabl
 	if err != nil {
 		return err
 	}
+	updateNowPlayingFromMeta(item.Title, item.Subtitle)
 	var extra []*soundDirective
 	if item.Source == queueSourceSoundCloud {
 		extra = []*soundDirective{makeSoundCloudNextDirective(resolvedStreamID, item.TrackID)}

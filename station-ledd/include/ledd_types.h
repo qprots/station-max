@@ -62,6 +62,9 @@ typedef struct {
     int audio_media_stream;
     int audio_sustained;
     int media_playing;
+    int media_playing_other;
+    int media_playing_yandex;
+    int yandex_vis;
     char track[256];
     int utc_offset_sec;
     int vol_level;

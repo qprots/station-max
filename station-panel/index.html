@@ -447,6 +447,11 @@ pre{background:#0a111c;border:1px solid var(--line);border-radius:10px;padding:1
   </div>
   <div class="grid" id="ldStatusGrid"></div>
   <div class="card" style="margin-top:12px">
+    <h3>Яндекс Музыка</h3>
+    <label class="row" style="gap:6px;margin-bottom:6px"><input type="checkbox" id="ldYandexVis" style="width:auto" onchange="ldYandexVisToggle(this.checked)"> <span>Название трека и эквалайзер при воспроизведении Яндекс Музыки</span></label>
+    <p class="small-note" style="margin-bottom:0">Когда включено, во время Яндекс Музыки на LED-экране показываются название/исполнитель (из Quasar Bridge) и графический эквалайзер. Если выключено — остаются часы. На Trendy и другие плееры не влияет.</p>
+  </div>
+  <div class="card" style="margin-top:12px">
     <h3>Режим часов</h3>
     <div class="row">
       <button class="btn" data-ld-clock="classic" onclick="ldClock('classic')">Классические</button>
@@ -1202,7 +1207,7 @@ function renderLedd(d){
       const sub=(displayMode==='alice')?'Экран ведёт штатная Алиса':(d.error||'station-ledd не запущен');
       grid.innerHTML=ldCard('Служба','остановлена',sub);
     }else{
-      const vu=d.vuActive?'VU-метр активен':(d.mediaPlaying?'медиа (пауза)':'часы');
+      const vu=d.vuActive?'Экран музыки активен':(d.mediaPlaying?(d.mediaPlayingYandex && d.yandexVis===false?'Яндекс Музыка выключена в настройках':'медиа (пауза)'):'часы');
       const track=d.track?('Трек: '+d.track):'Трек: —';
       const matrix=(d.matrixEnabled?'вкл':'выкл')+' · '+d.matrixBrightness+'/200'+(d.matrixAuto?' · авто':' · вручную');
       const ring=(d.ringEnabled?'вкл':'выкл')+' · '+d.ringBrightness+'/255'+(d.ringAuto?' · авто':' · вручную');
@@ -1219,6 +1224,7 @@ function renderLedd(d){
   const mo=$('ldMatrixOn'); if(mo){ mo.checked=!!d.matrixEnabled; mo.disabled=!on; }
   const ro=$('ldRingOn'); if(ro){ ro.checked=!!d.ringEnabled; ro.disabled=!on; }
   const ra=$('ldRingAuto'); if(ra){ ra.checked=!!d.ringAuto; ra.disabled=!on; }
+  const yv=$('ldYandexVis'); if(yv){ yv.checked=d.yandexVis!==false; yv.disabled=!on; }
   const rr=$('ldRingRange'); if(rr){
     if(!rr.dataset.touched && d.ringBrightness!==undefined && d.ringBrightness!==null){ rr.value=d.ringBrightness; $('ldRingVal').textContent=rr.value; }
     rr.disabled=!on || !!d.ringAuto;
@@ -1249,6 +1255,7 @@ async function ldPost(body, okMsg){
 function ldSet(fields){ ldPost(fields, 'LED-экран обновлён'); }
 function ldClock(mode){ ldPost({clockMode:mode}, 'Режим часов: '+ldClockName(mode)); }
 function ldDemo(name){ ldPost({demo:name}, name==='none'?'Демо остановлено':'Анимация запущена'); }
+function ldYandexVisToggle(on){ ldPost({yandexVis:on}, on?'Эквалайзер Яндекс Музыки включён':'Эквалайзер Яндекс Музыки выключен'); }
 function ldRingAutoToggle(on){
   if(on) ldPost({ringBrightness:-1}, 'Яркость кольца: авто');
   else ldPost({ringBrightness:parseInt($('ldRingRange').value,10)||0}, 'Яркость кольца: вручную');

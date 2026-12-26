@@ -1,6 +1,7 @@
 #include <stdio.h>
 #include <string.h>
 #include <unistd.h>
+#include "ledd_config.h"
 #include "ledd_input.h"
 #include "ledd_meta.h"
 #include "ledd_state.h"
@@ -41,48 +42,103 @@ static void trim_trailing_null_desc(char *s) {
     }
 }
 
+static int is_yandex_session_pkg(const char *pkg) {
+    return strncmp(pkg, "com.yandex.io.sdk", 17) == 0 ||
+           strncmp(pkg, "com.yandex.tv.music", 19) == 0;
+}
+
+static void finish_media_session(int playing, int yandex, const char *desc,
+                                 int *other_playing, char *other_track,
+                                 int *yandex_playing, char *yandex_track) {
+    if (!playing) return;
+    if (yandex) {
+        *yandex_playing = 1;
+        if (desc[0] && !yandex_track[0]) {
+            snprintf(yandex_track, 256, "%s", desc);
+        }
+    } else {
+        *other_playing = 1;
+        if (desc[0] && !other_track[0]) {
+            snprintf(other_track, 256, "%s", desc);
+        }
+    }
+}
+
+static void read_now_playing_file(char *out, size_t out_sz) {
+    out[0] = '\0';
+    FILE *f = fopen(NOW_PLAYING_PATH, "r");
+    if (!f) return;
+    if (fgets(out, (int)out_sz, f)) {
+        size_t len = strlen(out);
+        while (len > 0 && (out[len - 1] == '\n' || out[len - 1] == '\r' ||
+                           out[len - 1] == ' ' || out[len - 1] == '\t')) {
+            out[--len] = '\0';
+        }
+    }
+    fclose(f);
+}
+
 void poll_media_session(void) {
     static char dump[32768];
     if (run_cmd_as_shell("/system/bin/dumpsys", "media_session", NULL, dump, sizeof(dump), 1) != 0) {
         return;
     }
 
-    int found_playing = 0, cur_playing = 0;
-    char found_track[256] = "", cur_desc[256] = "";
+    int cur_playing = 0, cur_yandex = 0;
+    char cur_desc[256] = "";
+    int other_playing = 0, yandex_playing = 0;
+    char other_track[256] = "", yandex_track[256] = "";
+
     char *line = dump;
     while (line && *line) {
         char *nl = strchr(line, '\n');
         if (nl) *nl = '\0';
+        const char *trim = line;
+        while (*trim == ' ' || *trim == '\t') trim++;
 
-        if (strstr(line, "package=") != NULL) {
-            if (cur_playing && cur_desc[0] && !found_playing) {
-                found_playing = 1;
-                snprintf(found_track, sizeof(found_track), "%s", cur_desc);
-            }
+        if (strncmp(trim, "package=", 8) == 0) {
+            finish_media_session(cur_playing, cur_yandex, cur_desc,
+                                 &other_playing, other_track,
+                                 &yandex_playing, yandex_track);
             cur_playing = 0;
+            cur_yandex = is_yandex_session_pkg(trim + 8);
             cur_desc[0] = '\0';
-        }
-        if (strstr(line, "state=PlaybackState {state=3") != NULL) cur_playing = 1;
-        char *d = strstr(line, "description=");
-        if (d) {
-            d += 12;
-            if (strncmp(d, "null", 4) != 0 && d[0] != '\0') {
-                snprintf(cur_desc, sizeof(cur_desc), "%s", d);
-                trim_trailing_null_desc(cur_desc);
+        } else if (strstr(trim, "state=PlaybackState {state=3") != NULL) {
+            cur_playing = 1;
+        } else {
+            const char *d = strstr(trim, "description=");
+            if (d) {
+                d += 12;
+                if (strncmp(d, "null", 4) != 0 && d[0] != '\0') {
+                    snprintf(cur_desc, sizeof(cur_desc), "%s", d);
+                    trim_trailing_null_desc(cur_desc);
+                }
             }
         }
         line = nl ? nl + 1 : NULL;
     }
-    if (cur_playing && cur_desc[0] && !found_playing) {
-        found_playing = 1;
-        snprintf(found_track, sizeof(found_track), "%s", cur_desc);
+    finish_media_session(cur_playing, cur_yandex, cur_desc,
+                         &other_playing, other_track,
+                         &yandex_playing, yandex_track);
+
+    char yandex_file[256];
+    read_now_playing_file(yandex_file, sizeof(yandex_file));
+
+    char found_track[256] = "";
+    if (other_playing && other_track[0]) {
+        snprintf(found_track, sizeof(found_track), "%s", other_track);
+    } else if (yandex_playing) {
+        if (yandex_track[0]) snprintf(found_track, sizeof(found_track), "%s", yandex_track);
+        else if (yandex_file[0]) snprintf(found_track, sizeof(found_track), "%s", yandex_file);
     }
-    if (!found_playing && cur_playing) found_playing = 1;
+    int found_playing = other_playing || yandex_playing;
 
     pthread_mutex_lock(&g_state.mtx);
     g_state.media_playing = found_playing;
-    if (found_playing && found_track[0]) snprintf(g_state.track, sizeof(g_state.track), "%s", found_track);
-    else if (!found_playing) g_state.track[0] = '\0';
+    g_state.media_playing_other = other_playing;
+    g_state.media_playing_yandex = yandex_playing;
+    if (found_track[0]) snprintf(g_state.track, sizeof(g_state.track), "%s", found_track);
+    else g_state.track[0] = '\0';
     pthread_mutex_unlock(&g_state.mtx);
 }
 

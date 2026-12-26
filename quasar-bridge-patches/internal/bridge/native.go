@@ -561,6 +561,7 @@ func (n *Native) Server(ctx context.Context, k websocket.MessageType, data []byt
 	}
 	p, isTTS := n.findLocked(e.GetHeader())
 	if r := e.GetAliceResponse(); r != nil {
+		ObserveNowPlaying(r)
 		var ds []string
 		for _, d := range r.GetResponse().GetDirectives() {
 			ds = append(ds, d.GetType()+":"+d.GetName())
