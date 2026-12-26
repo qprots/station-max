@@ -26,7 +26,7 @@
   * **Zero TTS:** Быстрые команды («пауза», «продолжи», «дальше», «назад», «домой») выполняются абсолютно беззвучно без навязчивых реплик Алисы.
   * **Плавный старт видео:** При команде *«Включи на ютубе ...»* Алиса сначала проговаривает фразу, и только затем запускается воспроизведение.
 * 🎬 **Каталоги фильмов и сериалов:** Голосовой запуск **Zona TV** (*«открой зону»*), **LazyMedia Deluxe** (*«открой медиа»*) и **LAMPA** (*«открой лампу» / «запусти LAMPA»*; команда *«включи лампу»* остаётся для умного дома).
-* 🎧 **Голосовые тренды Trendy (PromoDJ):** Команды *«Алиса, включи тренды техно / драм / басс / транс …»* запускают нужный жанр в приложении [Trendy](https://github.com/kostya4000/Trendy) с первого трека через `VoiceCommandReceiver`; когда Trendy активен, голосовые *«дальше / назад / пауза / стоп / продолжи / играй»* управляют его плеером.
+* 🎧 **Голосовые тренды Trendy (PromoDJ):** Команды *«Алиса, включи тренды техно / драм / басс / транс …»* запускают нужный жанр в приложении [Trendy](https://github.com/kostya4000/Trendy) с первого трека через `VoiceCommandReceiver`; когда Trendy активен, голосовые *«дальше / назад / пауза / стоп / продолжи / играй»* управляют его плеером. APK приложения — `apps/Trendy-1.9.1.apk` (`com.promodj.trendy`).
 * 🔄 **Однокнопочный переключатель потоков (`station-stream`):** Мгновенный переход между Quasar Bridge и официальным облаком Яндекса без перезагрузки колонки.
 * ⚡ **Автономный мост прямо на Станции (Standalone On-Device):** Возможность запуска Quasar Bridge непосредственно на ARM64-процессоре Станции Макс без внешнего сервера (`./scripts/deploy_standalone.sh`). Подробное руководство см. в [QUASAR_GUIDE.md](QUASAR_GUIDE.md).
 * 📊 **Кастомный Neofetch Станции Макс:** Системная утилита в `/odm/bin/neofetch` со стилизованной ASCII-графикой Станции Макс, часами реального времени и выводом характеристик (SoC Amlogic S905X2, GPU Mali-G31 MP2, YaOS_X / Android 9).
@@ -121,7 +121,8 @@ station_max/
 │   ├── SmartTube_beta_32.70_arm64-v8a.apk
 │   ├── zona_3.0.77.apk
 │   ├── lazycatsoftware.lmd-3.470.apk
-│   └── lampa_v1.14.1.apk               # LAMPA (top.rootu.lampa)
+│   ├── lampa_v1.14.1.apk               # LAMPA (top.rootu.lampa)
+│   └── Trendy-1.9.1.apk                # Trendy / PromoDJ (com.promodj.trendy)
 ├── binaries/                           # Нативные бинарники arm64
 │   ├── airplay2/                       # Бинарники AirPlay 2 (ya-shairport, ya-nqptp, ...)
 │   ├── permissive                      # Эксплойт Mali GPU (esc-flip)
@@ -871,7 +872,7 @@ scp -P 2222 station-audio-share/audio_policy_configuration.xml root@<STATION_IP>
 
 ### Trendy: голосовое включение жанров и управление плеером
 
-Приложение Trendy 1.9.1 (`https://github.com/kostya4000/Trendy`) получило экспортированный `VoiceCommandReceiver` и нормализатор жанров `VoiceGenres`:
+Приложение Trendy 1.9.1 (`https://github.com/kostya4000/Trendy`, APK в `apps/Trendy-1.9.1.apk`) получило экспортированный `VoiceCommandReceiver` и нормализатор жанров `VoiceGenres`:
 
 - `PLAY_GENRE` (`--es genre ... --ei filter 2`) в фоне загружает ленту `PromoDjApi.fetch(genre, 2)` (треки/ремиксы), сохраняет `genre`/`filter` в prefs, кладёт список в `TrackCache` и запускает `PlayerService.play(..., 0)` — первый трек играет сразу;
 - понимаются русские и английские названия/алиасы: `техно/techno`, `драм/drum/dnb/breaks → breaks_dnb`, `бас/басс/bass`, `транс`, `хаус/диско`, `хип-хоп/рэп/r&b/funk`, `поп/рок`, `EDM`, `эмбиент/джаз`, `экспериментал`, `хардкор`;

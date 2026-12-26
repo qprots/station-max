@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Step 04: Install & Configure TV Applications (SmartTube, Zona, LazyMedia, LAMPA)
+# Step 04: Install & Configure TV Applications (SmartTube, Zona, LazyMedia, LAMPA, Trendy)
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -83,6 +83,16 @@ else
     echo "[-] Warning: ${LAMPA_APK} not found!"
 fi
 
+# 5c. Install Trendy (PromoDJ)
+TRENDY_APK="${APPS_DIR}/Trendy-1.9.1.apk"
+if [ -f "${TRENDY_APK}" ]; then
+    echo "[*] Installing Trendy..."
+    adb -s "${STATION_IP}:5555" install -r -g -d "${TRENDY_APK}"
+    echo "[+] Trendy installed."
+else
+    echo "[-] Warning: ${TRENDY_APK} not found!"
+fi
+
 # 6. Grant runtime permissions and disable battery optimizations
 echo "[*] Granting app permissions..."
 adb -s "${STATION_IP}:5555" shell '
@@ -109,10 +119,14 @@ dumpsys deviceidle whitelist +com.lazycatsoftware.lmd 2>/dev/null || true
 
 # LAMPA
 dumpsys deviceidle whitelist +top.rootu.lampa 2>/dev/null || true
+
+# Trendy
+dumpsys deviceidle whitelist +com.promodj.trendy 2>/dev/null || true
+pm grant com.promodj.trendy android.permission.POST_NOTIFICATIONS 2>/dev/null || true
 '
 
 # 7. Verification
 echo "[*] Verifying installed packages:"
-adb -s "${STATION_IP}:5555" shell "pm list packages | grep -E 'org.smarttube|mobi.zona|com.lazycatsoftware.lmd|top.rootu.lampa'"
+adb -s "${STATION_IP}:5555" shell "pm list packages | grep -E 'org.smarttube|mobi.zona|com.lazycatsoftware.lmd|top.rootu.lampa|com.promodj.trendy'"
 
 echo "=== [Step 04] Application installation and configuration complete! ==="
