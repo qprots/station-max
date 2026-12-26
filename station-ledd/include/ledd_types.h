@@ -121,7 +121,10 @@ typedef struct {
     int weather_temp;
     int weather_code;
     int weather_is_day;
-    int weather_auto_peek;
+    int weather_periodic;
+    int weather_period_sec;
+    int weather_duration_sec;
+    uint64_t weather_period_anchor_ms;
     uint64_t weather_peek_until_ms;
     char notify_text[128];
     uint64_t notify_start_ms;

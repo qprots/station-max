@@ -470,7 +470,22 @@ pre{background:#0a111c;border:1px solid var(--line);border-radius:10px;padding:1
       <button class="btn" data-ld-clock="charlotte" onclick="ldClock('charlotte')">Перекидные</button>
       <button class="btn" data-ld-clock="weather" onclick="ldClock('weather')">Погода</button>
     </div>
-    <p class="small-note" style="margin-bottom:0">Классические, аквариум и перекидные часы работают автономно. Для режима «Погода» выберите город или включите автоопределение ниже.</p>
+    <p class="small-note" style="margin-bottom:10px">Классические, аквариум и перекидные часы работают автономно. Для режима «Погода» выберите город или включите автоопределение ниже.</p>
+    <div class="divider" style="margin:10px 0"></div>
+    <label class="row" style="gap:6px;margin-bottom:8px"><input type="checkbox" id="ldWeatherPeriodic" style="width:auto" onchange="ldWeatherPeriodicToggle(this.checked)"> <span>Периодически показывать анимированную погоду вместо выбранных часов</span></label>
+    <div class="row" style="margin-bottom:8px">
+      <span class="small-note">Период:</span>
+      <button class="btn" data-ld-wperiod="60" onclick="ldWeatherPeriod(60)">1 минута</button>
+      <button class="btn" data-ld-wperiod="300" onclick="ldWeatherPeriod(300)">5 минут</button>
+      <button class="btn" data-ld-wperiod="600" onclick="ldWeatherPeriod(600)">10 минут</button>
+    </div>
+    <div class="row" style="margin-bottom:8px">
+      <span class="small-note">Длительность показа:</span>
+      <input id="ldWeatherDuration" type="number" min="1" max="3600" value="15" style="width:90px" oninput="this.dataset.touched='1'">
+      <span class="small-note">сек</span>
+      <button class="btn" onclick="ldWeatherDurationApply()">Применить</button>
+    </div>
+    <p class="small-note" style="margin-bottom:0">Показывает выбранные часы, затем на заданное время включает анимированную погоду (по умолчанию 15 секунд). Работает, когда не играет музыка и не активна голосовая анимация.</p>
   </div>
   <div class="card" style="margin-top:12px">
     <h3>Погода для режима часов</h3>
@@ -1187,6 +1202,7 @@ function logAutoToggle(){
 }
 function escHtml(s){ return String(s===undefined||s===null?'':s).replace(/[&<>"']/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
 function ldClockName(c){ return {classic:'Классические', aquarium:'Аквариум', charlotte:'Перекидные', weather:'Погода'}[c]||c||'—'; }
+function ldWeatherPeriodLabel(sec){ sec=Number(sec)||0; if(sec>0 && sec%60===0) return (sec/60)+' мин'; return sec+' с'; }
 function ldVisName(v){ return {bars:'Столбики', dots:'Точки', mirror:'Зеркало', wave:'Волна', charlotte:'Шарлотта танцует'}[v]||v||'—'; }
 function ldCard(label,value,sub=''){ return `<div class="card"><div class="label">${label}</div><div class="value">${value}</div>${sub?`<div class="small-note">${sub}</div>`:''}</div>`; }
 function renderDisplayMode(d){
@@ -1237,9 +1253,12 @@ function renderLedd(d){
       const track=d.track?('Трек: '+d.track):'Трек: —';
       const matrix=(d.matrixEnabled?'вкл':'выкл')+' · '+d.matrixBrightness+'/200'+(d.matrixAuto?' · авто':' · вручную');
       const ring=(d.ringEnabled?'вкл':'выкл')+' · '+d.ringBrightness+'/255'+(d.ringAuto?' · авто':' · вручную');
+      const weatherPeekInfo = d.weatherPeriodic
+        ? (' · погода каждые '+ldWeatherPeriodLabel(d.weatherPeriodSec)+' на '+(d.weatherDurationSec??15)+' с')
+        : ' · периодическая погода выкл';
       grid.innerHTML =
         ldCard('Служба', on?'работает':'остановлена', 'PID '+(d.pid||'—')+' · порт 8766') +
-        ldCard('Часы', ldClockName(d.clockMode), 'Датчик света: '+Number(d.alsLux||0).toFixed(2)+' лк') +
+        ldCard('Часы', ldClockName(d.clockMode), 'Датчик света: '+Number(d.alsLux||0).toFixed(2)+' лк'+weatherPeekInfo) +
         ldCard('Эквалайзер', ldVisName(d.visualizerMode), 'Стиль визуализации музыки') +
         ldCard('Экран', vu, track) +
         ldCard('Матрица', matrix, 'Вкладка «Система» управляет яркостью/авто') +
@@ -1252,6 +1271,15 @@ function renderLedd(d){
   const ro=$('ldRingOn'); if(ro){ ro.checked=!!d.ringEnabled; ro.disabled=!on; }
   const ra=$('ldRingAuto'); if(ra){ ra.checked=!!d.ringAuto; ra.disabled=!on; }
   const yv=$('ldYandexVis'); if(yv){ yv.checked=d.yandexVis!==false; yv.disabled=!on; }
+  const wp=$('ldWeatherPeriodic'); if(wp){ wp.checked=d.weatherPeriodic===true; wp.disabled=!on; }
+  document.querySelectorAll('#tab-ledd [data-ld-wperiod]').forEach(b=>{
+    b.classList.toggle('primary', Number(d.weatherPeriodSec)===Number(b.dataset.ldWperiod));
+    b.disabled=!on || d.weatherPeriodic!==true;
+  });
+  const wd=$('ldWeatherDuration'); if(wd){
+    if(!wd.dataset.touched && d.weatherDurationSec!==undefined && d.weatherDurationSec!==null) wd.value=d.weatherDurationSec;
+    wd.disabled=!on || d.weatherPeriodic!==true;
+  }
   const rr=$('ldRingRange'); if(rr){
     if(!rr.dataset.touched && d.ringBrightness!==undefined && d.ringBrightness!==null){ rr.value=d.ringBrightness; $('ldRingVal').textContent=rr.value; }
     rr.disabled=!on || !!d.ringAuto;
@@ -1278,6 +1306,7 @@ async function ldPost(body, okMsg){
   try{
     const d=await post('/api/ledd',body);
     if(body && body.ringBrightness!==undefined){ const rr=$('ldRingRange'); if(rr) rr.dataset.touched=''; }
+    if(body && body.weatherDurationSec!==undefined){ const wd=$('ldWeatherDuration'); if(wd) wd.dataset.touched=''; }
     renderLedd(d);
     if(okMsg) toast(okMsg,'ok');
     loadStatus();
@@ -1285,6 +1314,13 @@ async function ldPost(body, okMsg){
 }
 function ldSet(fields){ ldPost(fields, 'LED-экран обновлён'); }
 function ldClock(mode){ ldPost({clockMode:mode}, 'Режим часов: '+ldClockName(mode)); }
+function ldWeatherPeriodicToggle(on){ ldPost({weatherPeriodic:on}, on?'Периодическая погода включена':'Периодическая погода выключена'); }
+function ldWeatherPeriod(sec){ ldPost({weatherPeriodSec:sec}, 'Периодическая погода: каждые '+ldWeatherPeriodLabel(sec)); }
+function ldWeatherDurationApply(){
+  const el=$('ldWeatherDuration'); const v=parseInt(el&&el.value,10);
+  if(!v || v<1 || v>3600){ toast('Длительность: от 1 до 3600 секунд','err'); return; }
+  ldPost({weatherDurationSec:v}, 'Показ погоды: '+v+' с');
+}
 let weatherData=null, weatherBusy=false;
 function ldWeatherRender(d){
   if(!d) return;

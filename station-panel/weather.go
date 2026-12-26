@@ -525,11 +525,10 @@ func pushWeatherToLedd(w weatherInfo) {
 		return
 	}
 	_, _ = leddControl(map[string]interface{}{
-		"weatherValid":    true,
-		"weatherTemp":     w.Temp,
-		"weatherCode":     w.Code,
-		"weatherIsDay":    w.IsDay,
-		"weatherAutoPeek": true,
+		"weatherValid": true,
+		"weatherTemp":  w.Temp,
+		"weatherCode":  w.Code,
+		"weatherIsDay": w.IsDay,
 	})
 }
 

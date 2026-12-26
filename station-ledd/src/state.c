@@ -37,7 +37,16 @@ void state_init(void) {
     } else {
         g_state.visualizer_mode = VIS_BARS;
     }
-    g_state.weather_auto_peek = 1;
+    int wper = 1;
+    if (read_manual_cfg(CFG_WEATHER_PERIODIC_PATH, 0, 1, &wper)) g_state.weather_periodic = wper;
+    else g_state.weather_periodic = 1;
+    int wpsec = 300;
+    if (read_manual_cfg(CFG_WEATHER_PERIOD_PATH, 10, 3600, &wpsec)) g_state.weather_period_sec = wpsec;
+    else g_state.weather_period_sec = 300;
+    int wdsec = 15;
+    if (read_manual_cfg(CFG_WEATHER_DURATION_PATH, 1, 3600, &wdsec)) g_state.weather_duration_sec = wdsec;
+    else g_state.weather_duration_sec = 15;
+    g_state.weather_period_anchor_ms = now_ms();
     g_state.api_demo_mode = DEMO_NONE;
     g_state.bt_overlay_kind = BT_OV_NONE;
 }
@@ -153,8 +162,17 @@ void state_take_snapshot(uint64_t t_ms, int vol_chibi_busy, RenderSnapshot *out)
     out->weather_temp = g_state.weather_temp;
     out->weather_code = g_state.weather_code;
     out->weather_is_day = g_state.weather_is_day;
-    int periodic_peek = g_state.weather_auto_peek
-            && (((t_ms / 1000ULL) % 180ULL) < 6ULL)
+    int periodic_peek = 0;
+    if (g_state.weather_periodic && g_state.weather_period_sec > 0 && g_state.weather_duration_sec > 0) {
+        uint64_t period_ms = (uint64_t)g_state.weather_period_sec * 1000ULL;
+        uint64_t dur_ms = (uint64_t)g_state.weather_duration_sec * 1000ULL;
+        uint64_t elapsed = (t_ms >= g_state.weather_period_anchor_ms)
+                ? (t_ms - g_state.weather_period_anchor_ms) : 0ULL;
+        uint64_t phase = elapsed % period_ms;
+        if (dur_ms >= period_ms) periodic_peek = 1;
+        else periodic_peek = (phase >= period_ms - dur_ms);
+    }
+    periodic_peek = periodic_peek
             && !out->active
             && out->ch_state != CH_LISTENING && out->ch_state != CH_SPEAKING;
     int clock_weather = (out->clock_mode == CLOCK_WEATHER && g_state.weather_valid && !out->active);

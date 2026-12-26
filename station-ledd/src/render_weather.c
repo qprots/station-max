@@ -41,9 +41,27 @@ int apply_weather_and_night_controls(const char *body, uint64_t t_ms) {
         g_state.weather_is_day = bval ? 1 : 0;
         wtouched = 1;
     }
-    if (json_get_bool(body, "weatherAutoPeek", &bval)) {
-        g_state.weather_auto_peek = bval ? 1 : 0;
-        wtouched = 1;
+    if (json_get_bool(body, "weatherPeriodic", &bval)) {
+        g_state.weather_periodic = bval ? 1 : 0;
+        g_state.weather_period_anchor_ms = t_ms;
+        write_cfg_int(CFG_WEATHER_PERIODIC_PATH, g_state.weather_periodic);
+        log_msg("api weatherPeriodic -> %d", g_state.weather_periodic);
+    }
+    if (json_get_int(body, "weatherPeriodSec", &ival)) {
+        if (ival < 10) ival = 10;
+        if (ival > 3600) ival = 3600;
+        g_state.weather_period_sec = ival;
+        g_state.weather_period_anchor_ms = t_ms;
+        write_cfg_int(CFG_WEATHER_PERIOD_PATH, ival);
+        log_msg("api weatherPeriodSec -> %d", ival);
+    }
+    if (json_get_int(body, "weatherDurationSec", &ival)) {
+        if (ival < 1) ival = 1;
+        if (ival > 3600) ival = 3600;
+        g_state.weather_duration_sec = ival;
+        g_state.weather_period_anchor_ms = t_ms;
+        write_cfg_int(CFG_WEATHER_DURATION_PATH, ival);
+        log_msg("api weatherDurationSec -> %d", ival);
     }
     if (json_get_bool(body, "weatherPeek", &bval) && bval) {
         g_state.weather_peek_until_ms = t_ms + 7000ULL;

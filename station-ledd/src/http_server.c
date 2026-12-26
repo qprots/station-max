@@ -46,6 +46,7 @@ void handle_http_status(int cfd) {
     int vol, mic_muted, fb4, fb5, mat_man, ring_man, mat_off, ring_off, media_playing;
     int media_playing_other, media_playing_yandex, yandex_vis;
     int bt_pair, bt_conn, audio_sustained, audio_media_stream;
+    int weather_periodic, weather_period_sec, weather_duration_sec;
     uint64_t last_audio_ms;
     float audio_rms;
     CharlotteState ch_state;
@@ -72,6 +73,9 @@ void handle_http_status(int cfd) {
     media_playing_other = g_state.media_playing_other;
     media_playing_yandex = g_state.media_playing_yandex;
     yandex_vis = g_state.yandex_vis;
+    weather_periodic = g_state.weather_periodic;
+    weather_period_sec = g_state.weather_period_sec;
+    weather_duration_sec = g_state.weather_duration_sec;
     audio_sustained = g_state.audio_sustained;
     audio_media_stream = g_state.audio_media_stream;
     last_audio_ms = g_state.last_audio_ms;
@@ -98,7 +102,8 @@ void handle_http_status(int cfd) {
         "\"clockMode\":\"%s\",\"visualizerMode\":\"%s\","
         "\"charlotteState\":\"%s\","
         "\"btPairing\":%s,\"btConnected\":%s,\"btDevice\":\"%s\","
-        "\"yandexVis\":%s,\"mediaPlayingYandex\":%s,\"mediaPlayingOther\":%s}",
+        "\"yandexVis\":%s,\"mediaPlayingYandex\":%s,\"mediaPlayingOther\":%s,"
+        "\"weatherPeriodic\":%s,\"weatherPeriodSec\":%d,\"weatherDurationSec\":%d}",
         vol, VOL_STEPS, mic_muted ? "true" : "false", media_playing ? "true" : "false",
         vu_active ? "true" : "false", (double)audio_rms,
         audio_sustained ? "true" : "false", audio_media_stream ? "true" : "false",
@@ -109,7 +114,8 @@ void handle_http_status(int cfd) {
         charlotte_state_name(ch_state),
         bt_pair ? "true" : "false", bt_conn ? "true" : "false", bt_dev_esc,
         yandex_vis ? "true" : "false", media_playing_yandex ? "true" : "false",
-        media_playing_other ? "true" : "false");
+        media_playing_other ? "true" : "false",
+        weather_periodic ? "true" : "false", weather_period_sec, weather_duration_sec);
     send_http_json(cfd, 200, "OK", resp);
 }
 
