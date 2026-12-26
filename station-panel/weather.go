@@ -23,6 +23,7 @@ type weatherInfo struct {
 	IsDay   bool   `json:"is_day"`
 	Updated int64  `json:"updated"`
 	City    string `json:"city,omitempty"`
+	Source  string `json:"source,omitempty"`
 }
 
 type weatherCity struct {
@@ -202,7 +203,7 @@ func getJSON(client *http.Client, rawurl string, out interface{}) error {
 	if err != nil {
 		return err
 	}
-	req.Header.Set("User-Agent", "station-panel/1.0")
+	req.Header.Set("User-Agent", "station-panel/1.0 (https://github.com/kostya4000/station-max)")
 	resp, err := client.Do(req)
 	if err != nil {
 		return err
@@ -221,7 +222,7 @@ func getJSON(client *http.Client, rawurl string, out interface{}) error {
 	return nil
 }
 
-func fetchWeather(city string, lat, lon float64) (weatherInfo, error) {
+func fetchWeatherOpenMeteo(city string, lat, lon float64) (weatherInfo, error) {
 	rawurl := "https://api.open-meteo.com/v1/forecast?latitude=" + formatFloat(lat) +
 		"&longitude=" + formatFloat(lon) +
 		"&current=temperature_2m,weather_code,is_day&timezone=auto"
@@ -241,7 +242,7 @@ func fetchWeather(city string, lat, lon float64) (weatherInfo, error) {
 		if j.Reason == "" {
 			j.Reason = "unknown error"
 		}
-		return weatherInfo{}, errors.New("open-meteo: " + j.Reason)
+		return weatherInfo{}, errors.New(j.Reason)
 	}
 	return weatherInfo{
 		Temp:    int(math.Round(j.Current.Temp)),
@@ -249,7 +250,127 @@ func fetchWeather(city string, lat, lon float64) (weatherInfo, error) {
 		IsDay:   j.Current.IsDay == 1,
 		Updated: time.Now().Unix(),
 		City:    city,
+		Source:  "open-meteo",
 	}, nil
+}
+
+// yrSymbolToWMO maps yr.no (MET Norway) symbol_code values to the WMO codes
+// used by station-ledd weather animations.
+func yrSymbolToWMO(symbol string) (int, bool) {
+	raw := strings.ToLower(strings.TrimSpace(symbol))
+	base := raw
+	for _, suffix := range []string{"_day", "_night", "_polartwilight"} {
+		if strings.HasSuffix(base, suffix) {
+			base = strings.TrimSuffix(base, suffix)
+			break
+		}
+	}
+	isDay := !strings.Contains(raw, "_night")
+	switch {
+	case strings.Contains(base, "thunder"):
+		return 95, isDay
+	case base == "clearsky":
+		return 0, isDay
+	case base == "fair":
+		return 1, isDay
+	case base == "partlycloudy":
+		return 2, isDay
+	case base == "cloudy":
+		return 3, isDay
+	case base == "fog":
+		return 45, isDay
+	case base == "lightrain":
+		return 61, isDay
+	case base == "rain":
+		return 63, isDay
+	case base == "heavyrain":
+		return 65, isDay
+	case base == "lightrainshowers":
+		return 80, isDay
+	case base == "rainshowers":
+		return 81, isDay
+	case base == "heavyrainshowers":
+		return 82, isDay
+	case strings.Contains(base, "sleet") && strings.Contains(base, "light"):
+		return 66, isDay
+	case strings.Contains(base, "sleet"):
+		return 67, isDay
+	case base == "lightsnowshowers":
+		return 85, isDay
+	case base == "snowshowers":
+		return 86, isDay
+	case base == "lightsnow":
+		return 71, isDay
+	case base == "heavysnow":
+		return 75, isDay
+	case base == "snow":
+		return 73, isDay
+	case strings.Contains(base, "snow") && strings.Contains(base, "heavy"):
+		return 75, isDay
+	case strings.Contains(base, "snow"):
+		return 73, isDay
+	case strings.Contains(base, "rain"):
+		return 63, isDay
+	default:
+		return 3, isDay
+	}
+}
+
+func fetchWeatherYRNo(city string, lat, lon float64) (weatherInfo, error) {
+	rawurl := fmt.Sprintf("https://www.yr.no/api/v0/locations/%.3f,%.3f/forecast/currenthour", lat, lon)
+	var j struct {
+		Status struct {
+			Code string `json:"code"`
+		} `json:"status"`
+		Temperature *struct {
+			Value float64 `json:"value"`
+		} `json:"temperature"`
+		SymbolCode struct {
+			Next1Hour   string `json:"next1Hour"`
+			Next6Hours  string `json:"next6Hours"`
+			Next12Hours string `json:"next12Hours"`
+		} `json:"symbolCode"`
+	}
+	if err := getJSON(weatherHTTP, rawurl, &j); err != nil {
+		return weatherInfo{}, err
+	}
+	if j.Status.Code != "" && j.Status.Code != "Ok" {
+		return weatherInfo{}, fmt.Errorf("status %s", j.Status.Code)
+	}
+	if j.Temperature == nil {
+		return weatherInfo{}, errors.New("нет температуры в ответе")
+	}
+	sym := j.SymbolCode.Next1Hour
+	if sym == "" {
+		sym = j.SymbolCode.Next6Hours
+	}
+	if sym == "" {
+		sym = j.SymbolCode.Next12Hours
+	}
+	if sym == "" {
+		return weatherInfo{}, errors.New("нет кода погоды в ответе")
+	}
+	code, isDay := yrSymbolToWMO(sym)
+	return weatherInfo{
+		Temp:    int(math.Round(j.Temperature.Value)),
+		Code:    code,
+		IsDay:   isDay,
+		Updated: time.Now().Unix(),
+		City:    city,
+		Source:  "yr.no",
+	}, nil
+}
+
+func fetchWeather(city string, lat, lon float64) (weatherInfo, error) {
+	w, errPrimary := fetchWeatherOpenMeteo(city, lat, lon)
+	if errPrimary == nil {
+		return w, nil
+	}
+	w, errFallback := fetchWeatherYRNo(city, lat, lon)
+	if errFallback == nil {
+		return w, nil
+	}
+	return weatherInfo{}, fmt.Errorf("open-meteo: %v; yr.no: %v", errPrimary, errFallback)
 }
 
 func formatFloat(v float64) string {
@@ -570,6 +691,7 @@ func weatherAPIState() map[string]interface{} {
 		"code":        w.Code,
 		"isDay":       w.IsDay,
 		"updated":     w.Updated,
+		"source":      w.Source,
 		"lastError":   lastErr,
 		"cities":      weatherCatalog,
 	}
