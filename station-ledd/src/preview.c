@@ -202,3 +202,32 @@ void run_vis_preview(void) {
         }
     }
 }
+
+void run_weather_preview(void) {
+    static const struct {
+        const char *name;
+        int temp;
+        int code;
+        int day;
+    } cases[] = {
+        { "CLEAR DAY +3",    3,   0,  1 },
+        { "CLEAR NIGHT -3", -3,   0,  0 },
+        { "PARTLY CLOUDY",   5,   2,  1 },
+        { "OVERCAST -3",    -3,   3,  0 },
+        { "RAIN +7",         7,  63,  1 },
+        { "SNOW -8",        -8,  73,  1 },
+        { "THUNDER +18",    18,  95,  1 },
+        { "FOG +2",          2,  45,  1 },
+    };
+    for (size_t c = 0; c < sizeof(cases) / sizeof(cases[0]); c++) {
+        for (int k = 0; k < 2; k++) {
+            uint64_t t_ms = (uint64_t)k * 650ULL;
+            MatrixFrame f;
+            memset(f, 0, sizeof(f));
+            render_weather_matrix(f, cases[c].temp, cases[c].code, cases[c].day, t_ms);
+            char title[64];
+            snprintf(title, sizeof(title), "%s t=%llums", cases[c].name, (unsigned long long)t_ms);
+            print_ascii_frame("WTH", title, f);
+        }
+    }
+}

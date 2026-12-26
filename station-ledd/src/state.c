@@ -157,9 +157,9 @@ void state_take_snapshot(uint64_t t_ms, int vol_chibi_busy, RenderSnapshot *out)
             && (((t_ms / 1000ULL) % 180ULL) < 6ULL)
             && !out->active
             && out->ch_state != CH_LISTENING && out->ch_state != CH_SPEAKING;
+    int clock_weather = (out->clock_mode == CLOCK_WEATHER && g_state.weather_valid && !out->active);
     out->weather_show = g_state.weather_valid
-            && (t_ms < g_state.weather_peek_until_ms || periodic_peek
-                || (out->clock_mode == CLOCK_WEATHER && ((t_ms / 1000ULL) % 16ULL) < 7ULL));
+            && (t_ms < g_state.weather_peek_until_ms || periodic_peek || clock_weather);
     snprintf(out->notify_text, sizeof(out->notify_text), "%s", g_state.notify_text);
     out->notify_start_ms = g_state.notify_start_ms;
     out->notify_show = (t_ms < g_state.notify_until_ms) && (g_state.notify_text[0] != 0);

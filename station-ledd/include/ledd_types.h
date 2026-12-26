@@ -201,6 +201,7 @@ typedef struct {
     int flip_preview;
     int flip_demo;
     int vis_preview;
+    int weather_preview;
 } CliOptions;
 
 #endif /* LEDD_TYPES_H */

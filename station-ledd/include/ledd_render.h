@@ -47,5 +47,6 @@ void compose_ring(RingFrame out, const RenderSnapshot *s,
 void run_chibi_preview(void);
 void run_vol_preview(void);
 void run_vis_preview(void);
+void run_weather_preview(void);
 
 #endif /* LEDD_RENDER_H */
