@@ -15,7 +15,7 @@ void render_ring_charlotte(RingFrame rgb, CharlotteState ch_state,
                            const float bands[MATRIX_W], uint64_t t_ms);
 
 void render_clock(MatrixFrame frame, int hh, int mm, uint64_t t_ms);
-void render_visualizer(MatrixFrame frame, const char *track, int hh, int mm,
+void render_visualizer(MatrixFrame frame, const char *track,
                        const float bands[MATRIX_W], const float peaks[MATRIX_W], uint64_t t_ms);
 void render_bt_matrix(MatrixFrame frame, BtOverlayKind kind, uint64_t t_ms);
 void render_cal_matrix(MatrixFrame frame, uint64_t t_ms);

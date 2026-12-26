@@ -30,7 +30,7 @@ void render_clock(MatrixFrame frame, int hh, int mm, uint64_t t_ms) {
     frame[11][12] = cval;
 }
 
-void render_visualizer(MatrixFrame frame, const char *track, int hh, int mm,
+void render_visualizer(MatrixFrame frame, const char *track,
                        const float bands[MATRIX_W], const float peaks[MATRIX_W], uint64_t t_ms) {
     char scroll_str[280];
     if (track && track[0]) {
@@ -39,22 +39,15 @@ void render_visualizer(MatrixFrame frame, const char *track, int hh, int mm,
         snprintf(scroll_str, sizeof(scroll_str), "\xE2\x99\xAA MUSIC   ");
     }
 
+    /* Visualizer mode: full-width track marquee on top, equalizer below.
+       No clock here: the track title is the focus and gets all 25 columns. */
     int msg_px = measure_text_px(scroll_str);
     if (msg_px <= 0) msg_px = 1;
     int scroll = (int)((t_ms / 90ULL) % (uint64_t)msg_px);
-    draw_text_5px_clipped(frame, scroll_str, -scroll, 0, 0, 6, 255);
-    if (-scroll + msg_px <= 6) {
-        draw_text_5px_clipped(frame, scroll_str, -scroll + msg_px, 0, 0, 6, 255);
+    draw_text_5px_clipped(frame, scroll_str, -scroll, 0, 0, MATRIX_W - 1, 255);
+    if (-scroll + msg_px <= MATRIX_W - 1) {
+        draw_text_5px_clipped(frame, scroll_str, -scroll + msg_px, 0, 0, MATRIX_W - 1, 255);
     }
-
-    float dot_phase = (float)(t_ms % 1000ULL) / 1000.0f * 2.0f * PI_F;
-    frame[2][8] = (uint8_t)(192.0f + 62.0f * cosf(dot_phase));
-
-    char h_str[3], m_str[3];
-    snprintf(h_str, sizeof(h_str), "%02d", hh);
-    snprintf(m_str, sizeof(m_str), "%02d", mm);
-    draw_text_5px_clipped(frame, h_str, 10, 0, 10, 16, 255);
-    draw_text_5px_clipped(frame, m_str, 18, 0, 18, 24, 125);
 
     for (int x = 0; x < MATRIX_W; x++) {
         float bv = isfinite(bands[x]) ? bands[x] : 0.0f;
