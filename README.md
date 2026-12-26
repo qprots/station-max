@@ -605,7 +605,7 @@ station-stream yandex <STATION_IP>
 * **Логин:** `admin`
 * **Пароль по умолчанию:** `alisa` (задаётся в `station-panel/main.go`; смените его в разделе «Система → Пароль веб-панели» после первого входа)
 * **Сессии:** cookie на 24 часа, с галочкой «Запомнить меня на этом устройстве» — 180 дней; хранятся в `/data/station-panel/sessions.json`. Для `curl` также поддерживается HTTP Basic (`admin:<password>`).
-* **Файлы:** исходники и готовый бинарник — в `station-panel/`, скрипт запуска — `station-panel/start-panel.sh`, данные — `/data/station-panel/` (`config.json`, `sessions.json`, `weather.json`, `led_auto`), лог — `/data/station-panel/panel.log`.
+* **Файлы:** исходники и готовый бинарник — в `station-panel/`, скрипт запуска — `station-panel/start-panel.sh`, данные — `/data/station-panel/` (`config.json`, `sessions.json`, `weather.json`, `weather_location.json`, `led_auto`), лог — `/data/station-panel/panel.log`.
 
 ### Сборка и установка
 
@@ -629,7 +629,7 @@ ssh -p 2222 root@<STATION_IP> 'chmod 755 /odm/bin/station-panel /odm/bin/start-p
 | **Пульт Bluetooth** | Статус адаптера/моста/пульта, заряд пульта, подключение/переподключение, запуск/остановка моста, редактор карты кнопок, журнал | `GET/POST /api/blehid` (`connect`, `start`, `stop`, `save_mapping`) |
 | **Приложения** | Список пакетов, запуск/остановка/удаление, загрузка и установка APK | `GET /api/apps`, `POST /api/app`, `POST /api/apps/install` |
 | **Поток** | Статус `com.yandex.io.sdk` и переключение Bridge ↔ Яндекс через admin-API fakequasar на роутере | `GET/POST /api/stream` |
-| **LED-экран** | Статус ledd/часов/VU/матрицы/кольца, режимы часов и анимаций, выбор «Анимации» / «Штатная Алиса», выбор стиля визуализации музыки (`bars` / `dots` / `mirror` / `wave` / `charlotte`), переключатель «Название трека и эквалайзер при воспроизведении Яндекс Музыки», яркость матрицы и кольца, бегущий текст, вспышки, запуск/остановка службы | `GET/POST /api/ledd`, `GET/POST /api/display`, `GET/POST /api/led` |
+| **LED-экран** | Статус ledd/часов/VU/матрицы/кольца, режимы часов и анимаций, выбор города для часов «Погода» (автоопределение по IP или вручную / произвольный город), выбор «Анимации» / «Штатная Алиса», выбор стиля визуализации музыки (`bars` / `dots` / `mirror` / `wave` / `charlotte`), переключатель «Название трека и эквалайзер при воспроизведении Яндекс Музыки», яркость матрицы и кольца, бегущий текст, вспышки, запуск/остановка службы | `GET/POST /api/ledd`, `GET/POST /api/display`, `GET/POST /api/led`, `GET/POST /api/weather` |
 | **Система** | Автояркость LED по датчику освещённости (`ltr308als01`), ручная яркость, смена пароля, перезапуск моста/MediaDaemon, перезагрузка | `GET/POST /api/led`, `POST /api/password`, `POST /api/restart`, `POST /api/reboot` |
 | **Звук через HDMI** | Включение/выключение вывода звука на HDMI с сохранением состояния | `GET/POST /api/hdmi` |
 | **Коррекция звука** | Статус/режим/цель/headroom SY6045S, пресеты, калибровка по 7 микрофонам, сброс к стоку, график АЧХ | `GET/POST /api/roomcal` |
@@ -637,7 +637,7 @@ ssh -p 2222 root@<STATION_IP> 'chmod 755 /odm/bin/station-panel /odm/bin/start-p
 | **Конфиг моста / Промпты** | Редактирование `config.json`, `podskazhi.txt`, `slysh.txt` с валидацией и бэкапами | `GET/POST /api/config/save`, `POST /api/prompts/save` |
 | **Логи** | `bridge.log`, `conversations.jsonl`, `autostart.log`, `logcat` | `GET /api/logs` |
 
-Дополнительно: `POST /api/login`, `POST /api/logout`, `GET /api/session`. Панель также обновляет погоду для LED-часов «Погода» (Open-Meteo, кэш `/data/station-panel/weather.json`) и следит за `bridge.log`, передавая фазы голоса штатной Алисы в `station-ledd` (`alice_state.go`). Веб-раздел ассистента Charlotte в панель не входит.
+Дополнительно: `POST /api/login`, `POST /api/logout`, `GET /api/session`. Панель также обновляет погоду для LED-часов «Погода» (Open-Meteo, кэш `/data/station-panel/weather.json`, настройки города в `/data/station-panel/weather_location.json`) и следит за `bridge.log`, передавая фазы голоса штатной Алисы в `station-ledd` (`alice_state.go`). Веб-раздел ассистента Charlotte в панель не входит.
 
 ---
 
@@ -657,6 +657,7 @@ ssh -p 2222 root@<STATION_IP> 'chmod 755 /odm/bin/station-panel /odm/bin/start-p
 ### Режимы
 
 * **Часы:** классические, аквариум, перекидные (`flip`), погода (данные отправляет панель).
+  * Для часов «Погода» в панели «LED-экран → Погода для режима часов» можно включить **автоопределение города по IP** (ipwho.is, резервный ipapi.co; результат кэшируется в `weather_location.json` и обновляется раз в 6 часов) или выбрать город вручную из списка (57 городов, включая Москву, Санкт-Петербург, Екатеринбург, Казань, Новосибирск и др.) либо ввести любой другой город — он геокодируется через Open-Meteo Geocoding API. Выбор сохраняется после перезагрузки, погода сразу перезапрашивается и отправляется в `station-ledd` (`GET/POST /api/weather`).
 * **Анимации:** «Анимации» (внутреннее значение `charlotte`, чиби «слушает / думает / говорит», громкость, Bluetooth, калибровка) и «Штатная Алиса» (`alice`). Внутренние имена `charlotte` оставлены для совместимости с `display_mode`, `clock_mode`, `alice_state`; отдельное приложение-ассистент для анимаций не требуется.
 * **Дополнительно:** бегущий текст, уведомления, вспышки кольца, демо-режимы, ручная/автояркость.
 * **Режим визуализатора (воспроизведение музыки, включая Trendy и Яндекс Музыку):** сверху — бегущее название трека/исполнителя на всю ширину матрицы (25 px), ниже — графический эквалайзер. Часы в этом режиме не отображаются; они остаются в обычном режиме часов (и в выбранном оформлении классика/аквариум/перекидные/погода).

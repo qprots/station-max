@@ -1428,6 +1428,7 @@ func main() {
 	api("/api/roomcal", apiRoomcal)
 	api("/api/hdmi", apiHdmi)
 	api("/api/ledd", apiLedd)
+	api("/api/weather", apiWeather)
 	api("/api/display", apiDisplay)
 	api("/api/blehid", apiBleHid)
 	api("/api/apps", apiApps)

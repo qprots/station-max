@@ -470,7 +470,20 @@ pre{background:#0a111c;border:1px solid var(--line);border-radius:10px;padding:1
       <button class="btn" data-ld-clock="charlotte" onclick="ldClock('charlotte')">Перекидные</button>
       <button class="btn" data-ld-clock="weather" onclick="ldClock('weather')">Погода</button>
     </div>
-    <p class="small-note" style="margin-bottom:0">Классические, аквариум и перекидные часы работают автономно. Погода показывается, если данные переданы в ledd.</p>
+    <p class="small-note" style="margin-bottom:0">Классические, аквариум и перекидные часы работают автономно. Для режима «Погода» выберите город или включите автоопределение ниже.</p>
+  </div>
+  <div class="card" style="margin-top:12px">
+    <h3>Погода для режима часов</h3>
+    <label class="row" style="gap:6px;margin-bottom:8px"><input type="checkbox" id="ldWeatherAuto" style="width:auto" onchange="ldWeatherAutoToggle(this.checked)"> <span>Определять город автоматически (по IP)</span></label>
+    <div class="row" style="margin-bottom:8px">
+      <select id="ldWeatherCity" style="max-width:280px" onchange="ldWeatherCityChange(this.value)"></select>
+      <button class="btn" onclick="ldWeatherRefresh()">Обновить погоду</button>
+    </div>
+    <div class="row" style="margin-bottom:8px">
+      <input id="ldWeatherCustom" maxlength="64" placeholder="Другой город (например, Сочи)" style="max-width:280px">
+      <button class="btn" onclick="ldWeatherCustomApply()">Выбрать город</button>
+    </div>
+    <p class="small-note" id="ldWeatherStatus" style="margin-bottom:0">Загрузка…</p>
   </div>
   <div class="card" style="margin-top:12px">
     <h3>Анимации и демо</h3>
@@ -647,7 +660,7 @@ document.querySelectorAll('#nav button').forEach(b=>b.onclick=()=>{
   if(b.dataset.tab==='blehid') loadBleHid();
   if(b.dataset.tab==='stream') loadStream();
   if(b.dataset.tab==='roomcal') loadRoomcal();
-  if(b.dataset.tab==='ledd'){ loadLedd(); loadDisplayMode(true); }
+  if(b.dataset.tab==='ledd'){ loadLedd(); loadDisplayMode(true); loadWeather(true); }
   if(b.dataset.tab==='llm') loadConfigData();
   if(b.dataset.tab==='config') loadBridgeConfig();
   if(b.dataset.tab==='prompts') loadConfigData();
@@ -1271,6 +1284,80 @@ async function ldPost(body, okMsg){
 }
 function ldSet(fields){ ldPost(fields, 'LED-экран обновлён'); }
 function ldClock(mode){ ldPost({clockMode:mode}, 'Режим часов: '+ldClockName(mode)); }
+let weatherData=null, weatherBusy=false;
+function ldWeatherRender(d){
+  if(!d) return;
+  weatherData=d;
+  const auto=d.mode==='auto';
+  const chk=$('ldWeatherAuto'); if(chk){ chk.checked=auto; chk.disabled=weatherBusy; }
+  const sel=$('ldWeatherCity');
+  if(sel){
+    const list=d.cities||[];
+    const key=list.map(c=>c.name).join('|');
+    if(sel.dataset.built!==key){
+      sel.innerHTML=list.map(c=>`<option value="${escHtml(c.name)}">${escHtml(c.name)}</option>`).join('');
+      sel.dataset.built=key;
+    }
+    if(d.city && !Array.from(sel.options).some(o=>o.value===d.city)){
+      const o=document.createElement('option'); o.value=d.city; o.textContent=d.city; sel.appendChild(o);
+    }
+    if(d.city) sel.value=d.city;
+    sel.disabled=auto || weatherBusy;
+  }
+  const st=$('ldWeatherStatus');
+  if(st){
+    let txt=(auto?'Автоопределение по IP: ':'Выбран город: ')+(d.city||'—');
+    if(d.hasWeather){
+      txt+=' · '+d.temp+'°C';
+      if(d.updated){
+        const dt=new Date(d.updated*1000);
+        txt+=' · обновлено '+dt.toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'});
+      }
+    } else txt+=' · погода ещё не получена';
+    if(d.lastError) txt+=' · '+d.lastError;
+    st.textContent=txt;
+  }
+}
+async function loadWeather(quiet){
+  try{ const d=await api('/api/weather'); ldWeatherRender(d); }
+  catch(e){ if(!quiet){ const st=$('ldWeatherStatus'); if(st) st.textContent='Ошибка погоды: '+e.message; } }
+}
+async function ldWeatherPost(body, okMsg){
+  if(weatherBusy) return null;
+  weatherBusy=true;
+  const st=$('ldWeatherStatus'); if(st) st.textContent='Обновляю…';
+  const chk=$('ldWeatherAuto'); if(chk) chk.disabled=true;
+  const sel=$('ldWeatherCity'); if(sel) sel.disabled=true;
+  try{
+    const d=await post('/api/weather',body);
+    weatherBusy=false;
+    ldWeatherRender(d);
+    if(okMsg) toast(okMsg+(d.city?' · '+d.city:''),'ok');
+    if(d.lastError) toast(d.lastError,'err');
+    return d;
+  }catch(e){
+    weatherBusy=false;
+    toast(e.message,'err');
+    await loadWeather(true);
+    return null;
+  }
+}
+function ldWeatherAutoToggle(on){
+  if(on) ldWeatherPost({mode:'auto'}, 'Город определяется автоматически');
+  else {
+    const city=(weatherData&&weatherData.city)||'';
+    if(!city){ toast('Сначала выберите город','err'); loadWeather(true); return; }
+    ldWeatherPost({mode:'manual', city:city}, 'Город выбран вручную');
+  }
+}
+function ldWeatherCityChange(city){ if(city) ldWeatherPost({mode:'manual', city:city}, 'Город выбран'); }
+async function ldWeatherCustomApply(){
+  const inp=$('ldWeatherCustom'); const city=((inp&&inp.value)||'').trim();
+  if(!city){ toast('Введите название города','err'); return; }
+  const d=await ldWeatherPost({mode:'manual', city:city}, 'Город выбран');
+  if(d && inp) inp.value='';
+}
+function ldWeatherRefresh(){ ldWeatherPost({action:'refresh'}, 'Погода обновлена'); }
 function ldVisMode(mode){ ldPost({visualizerMode:mode}, 'Визуализация: '+ldVisName(mode)); }
 function ldDemo(name){ ldPost({demo:name}, name==='none'?'Демо остановлено':'Анимация запущена'); }
 function ldYandexVisToggle(on){ ldPost({yandexVis:on}, on?'Эквалайзер Яндекс Музыки включён':'Эквалайзер Яндекс Музыки выключен'); }
