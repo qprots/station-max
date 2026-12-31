@@ -49,6 +49,8 @@ deploy_local() {
     echo "[*] Applying SmartTube patches to quasar-bridge..."
     sudo cp -r "${BASE_DIR}/quasar-bridge-patches/internal/bridge/"*.go /opt/quasar-bridge/internal/bridge/
     sudo cp -r "${BASE_DIR}/quasar-bridge-patches/cmd/quasar-bridge/"*.go /opt/quasar-bridge/cmd/quasar-bridge/
+    sudo mkdir -p /opt/quasar-bridge/internal/home
+    sudo cp -r "${BASE_DIR}/quasar-bridge-patches/internal/home/"*.go /opt/quasar-bridge/internal/home/
 
     # 3. Copy MCP tool
     sudo cp "${BASE_DIR}/configs/quasar-bridge/smarttube_mcp.py" /opt/smarttube-bridge/
@@ -112,10 +114,11 @@ with open('/opt/quasar-bridge/config.json', 'w') as f:
 
 deploy_remote() {
     echo "[*] Copying assets to ${TARGET_SERVER} via SSH/SCP..."
-    ssh "${TARGET_SERVER}" "mkdir -p /tmp/station_max_bridge /tmp/bridge_internal /tmp/bridge_cmd"
+    ssh "${TARGET_SERVER}" "mkdir -p /tmp/station_max_bridge /tmp/bridge_internal /tmp/bridge_cmd /tmp/bridge_home"
     
     scp "${BASE_DIR}/quasar-bridge-patches/internal/bridge/"*.go "${TARGET_SERVER}:/tmp/bridge_internal/"
     scp "${BASE_DIR}/quasar-bridge-patches/cmd/quasar-bridge/"*.go "${TARGET_SERVER}:/tmp/bridge_cmd/"
+    scp "${BASE_DIR}/quasar-bridge-patches/internal/home/"*.go "${TARGET_SERVER}:/tmp/bridge_home/"
     scp "${BASE_DIR}/configs/quasar-bridge/smarttube_mcp.py" "${TARGET_SERVER}:/tmp/station_max_bridge/"
     scp "${BASE_DIR}/configs/quasar-bridge/config.json" "${TARGET_SERVER}:/tmp/station_max_bridge/"
     scp "${BASE_DIR}/configs/quasar-bridge/runtime.env.example" "${TARGET_SERVER}:/tmp/station_max_bridge/"
@@ -131,10 +134,11 @@ if [ ! -d /opt/quasar-bridge ]; then
     sudo git clone https://github.com/skrashevich/quasar-bridge.git /opt/quasar-bridge
 fi
 
-sudo mkdir -p /opt/quasar-bridge/internal/bridge /opt/quasar-bridge/cmd/quasar-bridge /opt/smarttube-bridge /opt/quasar-bridge/bin /usr/local/bin
+sudo mkdir -p /opt/quasar-bridge/internal/bridge /opt/quasar-bridge/cmd/quasar-bridge /opt/quasar-bridge/internal/home /opt/smarttube-bridge /opt/quasar-bridge/bin /usr/local/bin
 
 sudo cp /tmp/bridge_internal/*.go /opt/quasar-bridge/internal/bridge/
 sudo cp /tmp/bridge_cmd/*.go /opt/quasar-bridge/cmd/quasar-bridge/
+sudo cp /tmp/bridge_home/*.go /opt/quasar-bridge/internal/home/
 sudo cp /tmp/station_max_bridge/smarttube_mcp.py /opt/smarttube-bridge/
 sudo chmod +x /opt/smarttube-bridge/smarttube_mcp.py
 
