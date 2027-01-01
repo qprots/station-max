@@ -19,13 +19,13 @@ import (
 	"sync"
 	"time"
 
+	"github.com/coder/websocket"
 	common "github.com/freequasar/quasar-go-genproto/proto/alice/megamind/protos/common"
 	directives "github.com/freequasar/quasar-go-genproto/proto/alice/protos/api/alicekit/directives"
 	request "github.com/freequasar/quasar-go-genproto/proto/alice/protos/api/alicekit/events/alice_request"
 	response "github.com/freequasar/quasar-go-genproto/proto/alice/protos/api/alicekit/events/alice_response"
 	header "github.com/freequasar/quasar-go-genproto/proto/alice/protos/api/alicekit/events/common/event_header"
 	client "github.com/freequasar/quasar-go-genproto/proto/alice/protos/api/alicekit/protocol/client"
-	"github.com/coder/websocket"
 	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/types/known/structpb"
 
@@ -547,13 +547,21 @@ func queryWantsVariant(cleanQuery string) bool {
 func scoreSoundCloudCandidate(cleanQuery string, qTokens []string, tr SoundCloudTrack, wantsVariant bool) (int, int) {
 	candNorm := normFkCensorText(tr.Artist + " " + tr.Title)
 	titleNorm := normFkCensorText(tr.Title)
+	artistNorm := normFkCensorText(tr.Artist)
 	if candNorm == "" {
 		return 0, 0
 	}
 	candWords := strings.Fields(candNorm)
 	titleWords := strings.Fields(titleNorm)
+	artistWords := strings.Fields(artistNorm)
 	matched, titleMatched := countTranslitMatches(qTokens, candWords, titleWords)
-	if matched == 0 || titleMatched == 0 {
+	artistMatched, _ := countTranslitMatches(qTokens, artistWords, nil)
+	if matched == 0 {
+		return 0, matched
+	}
+	if titleMatched == 0 && artistMatched < len(qTokens) {
+		// Artist-only queries (e.g. "Включи Майкла Джексона") have no track name
+		// to match in the title; accept only when every query token matches the artist.
 		return 0, matched
 	}
 	if len(qTokens) == 1 {
@@ -566,6 +574,12 @@ func scoreSoundCloudCandidate(cleanQuery string, qTokens []string, tr SoundCloud
 
 	score := matched * 100 / len(qTokens)
 	score += titleMatched * 25
+	score += artistMatched * 15
+	if len(titleWords) > 8 {
+		// Long news/podcast clickbait titles that incidentally mention the query
+		// should not outrank actual tracks.
+		score -= (len(titleWords) - 8) * 10
+	}
 	if titleNorm != "" && strings.Contains(cleanQuery, titleNorm) {
 		score += 40
 	}
@@ -609,9 +623,138 @@ func matchesWordsPair(qt, qAlt string, words []string) bool {
 				(qAlt != "" && wAlt != "" && (strings.HasPrefix(wAlt, qAlt) || strings.HasPrefix(qAlt, wAlt))) {
 				return true
 			}
+			if kq, kw := consonantKey(qt), consonantKey(w); consonantKeysNear(kq, kw) {
+				return true
+			}
 		}
 	}
 	return false
+}
+
+// consonantKey builds a loose phonetic consonant skeleton so Russian
+// transliterations match their Latin originals: Майкла/Джексона -> Michael/Jackson,
+// Триллер/Thriller -> Thriller, Гомес/Gomez -> Gomez, Джон/John -> John.
+func consonantKey(word string) string {
+	s := translitRuToLat(word)
+	var b strings.Builder
+	emit := func(c byte) {
+		if b.Len() == 0 || b.String()[b.Len()-1] != c {
+			b.WriteByte(c)
+		}
+	}
+	for i := 0; i < len(s); {
+		rest := s[i:]
+		switch {
+		case strings.HasPrefix(rest, "dzh"):
+			emit('j')
+			i += 3
+			continue
+		case strings.HasPrefix(rest, "shch"):
+			emit('s')
+			i += 4
+			continue
+		case strings.HasPrefix(rest, "sch"):
+			emit('s')
+			i += 3
+			continue
+		case strings.HasPrefix(rest, "sh"):
+			emit('s')
+			i += 2
+			continue
+		case strings.HasPrefix(rest, "ph"):
+			emit('f')
+			i += 2
+			continue
+		case strings.HasPrefix(rest, "ck"):
+			emit('k')
+			i += 2
+			continue
+		case strings.HasPrefix(rest, "qu"):
+			emit('k')
+			i += 2
+			continue
+		case strings.HasPrefix(rest, "ch"):
+			emit('k')
+			i += 2
+			continue
+		case strings.HasPrefix(rest, "th"):
+			emit('t')
+			i += 2
+			continue
+		case strings.HasPrefix(rest, "ts"):
+			emit('s')
+			i += 2
+			continue
+		}
+		c := s[i]
+		i++
+		switch {
+		case c == 'x':
+			emit('k')
+			emit('s')
+		case c == 'w':
+			// W is often dropped or rendered as У/В in Russian names (Whitney/Уитни, Williams/Уильямс).
+		case c >= '0' && c <= '9':
+			emit(c)
+		case c >= 'a' && c <= 'z' && !strings.ContainsRune("aeiouy", rune(c)):
+			switch c {
+			case 'z':
+				c = 's'
+			case 'g':
+				c = 'j'
+			case 'c':
+				if i < len(s) && strings.ContainsRune("eiy", rune(s[i])) {
+					c = 's'
+				} else {
+					c = 'k'
+				}
+			}
+			emit(c)
+		}
+	}
+	return b.String()
+}
+
+func consonantKeysNear(a, b string) bool {
+	if len(a) < 2 || len(b) < 2 {
+		return false
+	}
+	if a == b {
+		return true
+	}
+	if len(a) > len(b) {
+		a, b = b, a
+	}
+	if len(b)-len(a) > 1 {
+		return false
+	}
+	if len(a) == len(b) {
+		diff := 0
+		for i := 0; i < len(a); i++ {
+			if a[i] != b[i] {
+				diff++
+				if diff > 1 {
+					return false
+				}
+			}
+		}
+		return true
+	}
+	// len(b) == len(a)+1: allow one insertion.
+	i, j, diff := 0, 0, 0
+	for i < len(a) && j < len(b) {
+		if a[i] == b[j] {
+			i++
+			j++
+		} else {
+			diff++
+			j++
+			if diff > 1 {
+				return false
+			}
+		}
+	}
+	return true
 }
 
 var ruToLatReplacer = strings.NewReplacer(
@@ -1034,7 +1177,7 @@ func audioPlayQueryMismatchCheck(userQuery string, r *response.TAliceResponsePro
 		return false, 0, 0, ""
 	}
 	clean, _ := stripMusicQueryPrefixes(userQuery)
-	if isGenericMusicQuery(clean) {
+	if isGenericMusicQuery(clean) || isGenericMusicRequest(userQuery) {
 		return false, 0, 0, ""
 	}
 	qTokens := significantTokens(strings.Fields(clean))
@@ -1061,8 +1204,10 @@ func audioPlayQueryMismatchCheck(userQuery string, r *response.TAliceResponsePro
 			continue
 		}
 		allMatched, titleMatched := countTranslitMatches(qTokens, strings.Fields(fullNorm), strings.Fields(titleNorm))
-		// If Yandex matched the title (or every query token), do not substitute.
-		if titleMatched > 0 && allMatched == len(qTokens) {
+		// If every query token matched (track title and/or artist, respecting
+		// transliteration such as Майкла Джексона -> Michael Jackson), Yandex
+		// found the requested artist/track: never substitute it.
+		if allMatched == len(qTokens) {
 			return false, titleMatched, len(qTokens), subtitle + " — " + title
 		}
 		if titleMatched == 0 || allMatched*2 < len(qTokens) {
@@ -1083,6 +1228,41 @@ func isGenericMusicQuery(clean string) bool {
 		"что нибудь хорошее": true, "хиты": true, "новинки": true, "чарт": true, "рок": true, "рэп": true, "поп": true,
 	}
 	return generic[clean]
+}
+
+// isGenericMusicRequest recognizes playlist, mood, holiday and genre requests.
+// They are served by Yandex Music as a selection/radio; a mismatch with one
+// returned track must not trigger a SoundCloud substitution.
+func isGenericMusicRequest(rawQuery string) bool {
+	s := normFkCensorText(rawQuery)
+	if s == "" {
+		return true
+	}
+	for _, stem := range []string{"новогод", "рождеств", "праздничн"} {
+		if strings.Contains(s, stem) {
+			return true
+		}
+	}
+	hasPlaylistMarker := false
+	for _, marker := range []string{
+		"музыку", "музыка", "музыки", "музыкой",
+		"песни", "треки", "подборк", "плейлист", "радио",
+		"волну", "волна", "хиты", "новинки", "чарт",
+	} {
+		if strings.Contains(s, marker) {
+			hasPlaylistMarker = true
+			break
+		}
+	}
+	if !hasPlaylistMarker {
+		return false
+	}
+	for _, specific := range []string{"песню", "трек ", "трека ", "треков", "исполнител", "групп", "артист", "альбом", " от "} {
+		if strings.Contains(s, specific) {
+			return false
+		}
+	}
+	return true
 }
 
 func scTitleKeys(title, artist string) []string {
@@ -1402,8 +1582,8 @@ func (n *Native) maybeHandleSoundCloudCallback(e *client.TClientMessage_TEvent, 
 		ctx:     pctx,
 		cancel:  cancel,
 		isText:  true,
-		local:  true,
-		route:  "playback",
+		local:   true,
+		route:   "playback",
 	}
 	n.mu.Lock()
 	if n.requests[id] != nil {
@@ -1532,6 +1712,28 @@ func (n *Native) endSoundCloudSession() {
 	n.mu.Unlock()
 }
 
+// playableTracks verifies that a candidate actually resolves to a playable
+// transcoding before we replace a Yandex response or start explicit playback.
+// Broken/removed SoundCloud uploads then fall back cleanly instead of leaving
+// the station in silence.
+func (s *SoundCloudClient) playableTracks(ctx context.Context, tracks []SoundCloudTrack, max int) []SoundCloudTrack {
+	if max <= 0 {
+		max = 3
+	}
+	out := make([]SoundCloudTrack, 0, max)
+	for _, tr := range tracks {
+		if len(out) >= max || ctx.Err() != nil {
+			break
+		}
+		if _, err := s.resolveStream(ctx, tr.ID); err != nil {
+			slog.Warn("soundcloud_candidate_unplayable", "track_id", tr.ID, "title", tr.DisplayTitle(), "error", err)
+			continue
+		}
+		out = append(out, tr)
+	}
+	return out
+}
+
 func (n *Native) startSoundCloudPlayback(p *nativeRequest, tracks []SoundCloudTrack, baseURL, reason string) {
 	if len(tracks) == 0 {
 		return
@@ -1573,6 +1775,9 @@ func (n *Native) startSoundCloudPlayback(p *nativeRequest, tracks []SoundCloudTr
 	n.mu.Unlock()
 
 	dir, err := n.SoundCloud.MakeAudioPlayDirective(first, streamID, baseURL)
+	if err == nil {
+		updateNowPlayingFull(first.Title, first.Artist, first.DurationMS, first.ArtworkURL)
+	}
 	if err != nil {
 		n.discardSound(p)
 		_ = n.sendCancel(p.ctx, p.id)
@@ -1617,6 +1822,9 @@ func (n *Native) maybePlaySoundCloudExplicit(p *nativeRequest, text string) bool
 	n.mu.Unlock()
 
 	tracks, err := n.SoundCloud.Search(p.ctx, text)
+	if err == nil && len(tracks) > 0 {
+		tracks = n.SoundCloud.playableTracks(p.ctx, tracks, 3)
+	}
 	if err != nil || len(tracks) == 0 {
 		slog.Warn("soundcloud_explicit_empty", "request", requestTag(p.id), "query", text, "error", err)
 		_ = n.sendCancel(p.ctx, p.id)

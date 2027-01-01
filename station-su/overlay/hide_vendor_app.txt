@@ -1,0 +1,1 @@
+# Overlay disabled for stock Alice compatibility

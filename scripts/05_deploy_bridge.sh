@@ -43,11 +43,12 @@ deploy_local() {
         sudo git clone https://github.com/skrashevich/quasar-bridge.git /opt/quasar-bridge
     fi
 
-    sudo mkdir -p /opt/quasar-bridge/internal/bridge /opt/quasar-bridge/cmd/quasar-bridge /opt/quasar-bridge/bin /opt/smarttube-bridge /usr/local/bin
+    sudo mkdir -p /opt/quasar-bridge/internal/bridge /opt/quasar-bridge/internal/llm /opt/quasar-bridge/cmd/quasar-bridge /opt/quasar-bridge/bin /opt/smarttube-bridge /usr/local/bin
 
     # 2. Copy Go source patches
     echo "[*] Applying SmartTube patches to quasar-bridge..."
     sudo cp -r "${BASE_DIR}/quasar-bridge-patches/internal/bridge/"*.go /opt/quasar-bridge/internal/bridge/
+    sudo cp -r "${BASE_DIR}/quasar-bridge-patches/internal/llm/"*.go /opt/quasar-bridge/internal/llm/
     sudo cp -r "${BASE_DIR}/quasar-bridge-patches/cmd/quasar-bridge/"*.go /opt/quasar-bridge/cmd/quasar-bridge/
 
     # 3. Copy MCP tool
@@ -112,9 +113,10 @@ with open('/opt/quasar-bridge/config.json', 'w') as f:
 
 deploy_remote() {
     echo "[*] Copying assets to ${TARGET_SERVER} via SSH/SCP..."
-    ssh "${TARGET_SERVER}" "mkdir -p /tmp/station_max_bridge /tmp/bridge_internal /tmp/bridge_cmd"
+    ssh "${TARGET_SERVER}" "mkdir -p /tmp/station_max_bridge /tmp/bridge_internal /tmp/bridge_llm /tmp/bridge_cmd"
     
     scp "${BASE_DIR}/quasar-bridge-patches/internal/bridge/"*.go "${TARGET_SERVER}:/tmp/bridge_internal/"
+    scp "${BASE_DIR}/quasar-bridge-patches/internal/llm/"*.go "${TARGET_SERVER}:/tmp/bridge_llm/"
     scp "${BASE_DIR}/quasar-bridge-patches/cmd/quasar-bridge/"*.go "${TARGET_SERVER}:/tmp/bridge_cmd/"
     scp "${BASE_DIR}/configs/quasar-bridge/smarttube_mcp.py" "${TARGET_SERVER}:/tmp/station_max_bridge/"
     scp "${BASE_DIR}/configs/quasar-bridge/config.json" "${TARGET_SERVER}:/tmp/station_max_bridge/"
@@ -131,9 +133,10 @@ if [ ! -d /opt/quasar-bridge ]; then
     sudo git clone https://github.com/skrashevich/quasar-bridge.git /opt/quasar-bridge
 fi
 
-sudo mkdir -p /opt/quasar-bridge/internal/bridge /opt/quasar-bridge/cmd/quasar-bridge /opt/smarttube-bridge /opt/quasar-bridge/bin /usr/local/bin
+sudo mkdir -p /opt/quasar-bridge/internal/bridge /opt/quasar-bridge/internal/llm /opt/quasar-bridge/cmd/quasar-bridge /opt/smarttube-bridge /opt/quasar-bridge/bin /usr/local/bin
 
 sudo cp /tmp/bridge_internal/*.go /opt/quasar-bridge/internal/bridge/
+sudo cp /tmp/bridge_llm/*.go /opt/quasar-bridge/internal/llm/
 sudo cp /tmp/bridge_cmd/*.go /opt/quasar-bridge/cmd/quasar-bridge/
 sudo cp /tmp/station_max_bridge/smarttube_mcp.py /opt/smarttube-bridge/
 sudo chmod +x /opt/smarttube-bridge/smarttube_mcp.py
@@ -177,7 +180,7 @@ sudo systemctl enable quasar-bridge adb-station
 sudo systemctl restart quasar-bridge adb-station
 
 # Clean tmp
-rm -rf /tmp/station_max_bridge /tmp/bridge_internal /tmp/bridge_cmd
+rm -rf /tmp/station_max_bridge /tmp/bridge_internal /tmp/bridge_llm /tmp/bridge_cmd
 
 # Switch station stream
 echo "[*] Switching Station Max stream to bridge..."

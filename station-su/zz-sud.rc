@@ -1,0 +1,5 @@
+service sud /odm/bin/sud
+    class core
+    user root
+    group root shell
+    seclabel u:r:init:s0

@@ -93,36 +93,36 @@ type nativeRequest struct {
 	scDeferred                      [][]byte
 }
 type Native struct {
-	connectionScope   string
-	ctx               context.Context
-	cancel            context.CancelFunc
-	up, down          Sender
-	resolver          Resolver
-	mu                sync.Mutex
-	requests          map[string]*nativeRequest
-	tts               map[string]*nativeRequest
-	streams           map[uint32]*nativeRequest
-	blocked           map[uint32]*nativeRequest
-	micStreams        map[uint32]*nativeRequest
-	currentMicRequest *nativeRequest
-	pendingSpeak      string
-	diagFeedSeq       int
-	diagPassSeq       int
-	wg                sync.WaitGroup
-	OnRoute           func(id, route string)
-	OnCloudResponse   func(ctx context.Context, isSmartHome bool)
-	GateText          bool
-	ShouldListen      bool
-	DecisionDelay     time.Duration
-	ProgressAfter     time.Duration
-	ProgressInterval  time.Duration
-	TTSReplacer       *TTSReplacer
-	FkCensor          *FkCensorCatalog
-	FkCensorBaseURL   string
-	SoundCloud        *SoundCloudClient
-	fkcQueue          []FkCensorTrack
-	fkcIndex          int
-	fkcStreamID       string
+	connectionScope    string
+	ctx                context.Context
+	cancel             context.CancelFunc
+	up, down           Sender
+	resolver           Resolver
+	mu                 sync.Mutex
+	requests           map[string]*nativeRequest
+	tts                map[string]*nativeRequest
+	streams            map[uint32]*nativeRequest
+	blocked            map[uint32]*nativeRequest
+	micStreams         map[uint32]*nativeRequest
+	currentMicRequest  *nativeRequest
+	pendingSpeak       string
+	diagFeedSeq        int
+	diagPassSeq        int
+	wg                 sync.WaitGroup
+	OnRoute            func(id, route string)
+	OnCloudResponse    func(ctx context.Context, isSmartHome bool)
+	GateText           bool
+	ShouldListen       bool
+	DecisionDelay      time.Duration
+	ProgressAfter      time.Duration
+	ProgressInterval   time.Duration
+	TTSReplacer        *TTSReplacer
+	FkCensor           *FkCensorCatalog
+	FkCensorBaseURL    string
+	SoundCloud         *SoundCloudClient
+	fkcQueue           []FkCensorTrack
+	fkcIndex           int
+	fkcStreamID        string
 	audioQueue         []playableQueueItem
 	audioQueueIndex    int
 	audioQueueStreamID string
@@ -136,7 +136,17 @@ type Native struct {
 	scSeenIDs          map[string]bool
 	scSeenTitles       map[string]bool
 	scFailStreak       int
+	ttsPaceMu          sync.Mutex
+	ttsAudioLead       map[uint32]time.Time
+	ttsSeen            bool
 }
+
+// ttsAudioLead delays TTS audio frames after TtsSpeak so the station SDK can
+// register the stream before raw audio chunks arrive. Without this lead,
+// short TTS replies (one audio frame followed immediately by close) can hit
+// "onStreamDataReceived stream not found" and the reply times out.
+const ttsFirstAudioLead = 1000 * time.Millisecond
+const ttsAudioLead = 300 * time.Millisecond
 
 func NewNative(ctx context.Context, up, down Sender, resolver Resolver) *Native {
 	ctx, cancel := context.WithCancel(ctx)
@@ -364,6 +374,23 @@ func (n *Native) findLocked(h *header.TEventHeader) (*nativeRequest, bool) {
 }
 func (n *Native) Server(ctx context.Context, k websocket.MessageType, data []byte) error {
 	f := wire.Decode(data, wire.ServerToClient)
+	if f.Server != nil {
+		if e := f.Server.GetEvent(); e != nil && e.GetTtsSpeak() != nil {
+			if id := uint32(e.GetHeader().GetStreamId()); id != 0 {
+				n.ttsPaceMu.Lock()
+				if n.ttsAudioLead == nil {
+					n.ttsAudioLead = map[uint32]time.Time{}
+				}
+				lead := ttsAudioLead
+				if !n.ttsSeen {
+					n.ttsSeen = true
+					lead = ttsFirstAudioLead
+				}
+				n.ttsAudioLead[id] = time.Now().Add(lead)
+				n.ttsPaceMu.Unlock()
+			}
+		}
+	}
 	if f.Server == nil {
 		if len(data) >= 4 {
 			streamID := binary.BigEndian.Uint32(data)
@@ -399,6 +426,28 @@ func (n *Native) Server(ctx context.Context, k websocket.MessageType, data []byt
 			n.mu.Unlock()
 			if seq <= 24 || seq%100 == 0 {
 				slog.Info("native_audio_passthrough", "stream", streamID, "bytes", len(data), "seq", seq)
+			}
+			if streamID != 0 {
+				n.ttsPaceMu.Lock()
+				deadline, ok := n.ttsAudioLead[streamID]
+				if ok && !time.Now().Before(deadline) {
+					delete(n.ttsAudioLead, streamID)
+				}
+				n.ttsPaceMu.Unlock()
+				if ok && time.Now().Before(deadline) {
+					wait := time.Until(deadline)
+					t := time.NewTimer(wait)
+					select {
+					case <-t.C:
+					case <-ctx.Done():
+						t.Stop()
+						return ctx.Err()
+					}
+					n.ttsPaceMu.Lock()
+					delete(n.ttsAudioLead, streamID)
+					n.ttsPaceMu.Unlock()
+					slog.Info("native_audio_paced", "stream", streamID, "delay_ms", wait.Milliseconds())
+				}
 			}
 		}
 		return n.down(ctx, k, data)
@@ -512,6 +561,7 @@ func (n *Native) Server(ctx context.Context, k websocket.MessageType, data []byt
 	}
 	p, isTTS := n.findLocked(e.GetHeader())
 	if r := e.GetAliceResponse(); r != nil {
+		ObserveNowPlaying(r)
 		var ds []string
 		for _, d := range r.GetResponse().GetDirectives() {
 			ds = append(ds, d.GetType()+":"+d.GetName())
@@ -640,12 +690,16 @@ func (n *Native) Server(ctx context.Context, k websocket.MessageType, data []byt
 				}
 				tracks, err := n.SoundCloud.Search(p.ctx, query)
 				if err == nil && len(tracks) > 0 {
-					n.mu.Lock()
-					p.scChecking = false
-					p.scDeferred = nil
-					n.mu.Unlock()
-					n.startSoundCloudPlayback(p, tracks, baseURL, "refusal_or_open_search")
-					return
+					playable := n.SoundCloud.playableTracks(p.ctx, tracks, 3)
+					if len(playable) > 0 {
+						n.mu.Lock()
+						p.scChecking = false
+						p.scDeferred = nil
+						n.mu.Unlock()
+						n.startSoundCloudPlayback(p, playable, baseURL, "refusal_or_open_search")
+						return
+					}
+					slog.Warn("soundcloud_refusal_no_playable_track", "request", requestTag(p.id), "query", query)
 				}
 				if allowLLMFallback {
 					if resolver, ok := n.resolver.(FallbackResolver); ok {
@@ -735,13 +789,17 @@ func (n *Native) Server(ctx context.Context, k websocket.MessageType, data []byt
 				}
 				tracks, err := n.SoundCloud.Search(p.ctx, query)
 				if err == nil && len(tracks) > 0 && tracks[0].MatchTokens > yMatches {
-					n.mu.Lock()
-					p.scChecking = false
-					p.scDeferred = nil
-					n.mu.Unlock()
-					slog.Info("soundcloud_mismatch_override", "request", requestTag(p.id), "query", query, "yandex_title", yTitle, "sc_title", tracks[0].DisplayTitle())
-					n.startSoundCloudPlayback(p, tracks, baseURL, "mismatch_override")
-					return
+					playable := n.SoundCloud.playableTracks(p.ctx, tracks, 3)
+					if len(playable) > 0 {
+						n.mu.Lock()
+						p.scChecking = false
+						p.scDeferred = nil
+						n.mu.Unlock()
+						slog.Info("soundcloud_mismatch_override", "request", requestTag(p.id), "query", query, "yandex_title", yTitle, "sc_title", playable[0].DisplayTitle())
+						n.startSoundCloudPlayback(p, playable, baseURL, "mismatch_override")
+						return
+					}
+					slog.Warn("soundcloud_mismatch_no_playable_track", "request", requestTag(p.id), "query", query, "yandex_title", yTitle)
 				}
 				n.flushSoundCloudDeferred(p, k, origData)
 			})
@@ -885,7 +943,7 @@ func (n *Native) maybeResolve(p *nativeRequest) {
 				slog.Info("native_route_decision", "request", requestTag(p.id), "route", decision.Route, "rule", decision.Rule, "source", decision.Source, "text", text, "is_whisper", p.isWhisper)
 				stop := func() {}
 				isLLMStreamDecision := llmStreamEnabled() && decision.Route == "llm" && (decision.Rule == "ask_llm_slysh" || decision.Rule == "ask_llm_podskazhi")
-				if decision.Route != "yandex" && decision.Source != "smarttube_media" && decision.Source != "smarttube_launch" && decision.Source != "airplay_media" && decision.Route != "playback" && n.ProgressAfter > 0 && !isLLMStreamDecision {
+				if decision.Route != "yandex" && decision.Source != "smarttube_media" && decision.Source != "smarttube_launch" && decision.Source != "trendy_genre" && decision.Source != "airplay_media" && decision.Route != "playback" && n.ProgressAfter > 0 && !isLLMStreamDecision {
 					stop = n.progress(p)
 				}
 				if beep := beepProbePath(text); beep != "" {
@@ -919,7 +977,11 @@ func (n *Native) maybeResolve(p *nativeRequest) {
 			} else if result.Route == "airplay" {
 				result.Answer = "Не удалось изменить состояние AirPlay. Проверьте журнал Quasar Bridge."
 			} else if result.Route == "smarttube" {
-				result.Answer = "Не удалось выполнить команду для YouTube."
+				if llmDecision.Source == "trendy_genre" {
+					result.Answer = "Не удалось включить тренды Trendy."
+				} else {
+					result.Answer = "Не удалось выполнить команду для YouTube."
+				}
 			} else if result.Route == "music" {
 				result.Answer = "Не удалось включить музыку с этой страницы."
 			} else {

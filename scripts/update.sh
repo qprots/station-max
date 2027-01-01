@@ -176,7 +176,9 @@ if [ "$UPDATE_BRIDGE" = true ]; then
     
     if [ "$IS_LOCAL" = true ]; then
         # Copy Go sources
+        sudo mkdir -p /opt/quasar-bridge/internal/llm
         sudo cp "${BASE_DIR}/quasar-bridge-patches/internal/bridge/"*.go /opt/quasar-bridge/internal/bridge/
+        sudo cp "${BASE_DIR}/quasar-bridge-patches/internal/llm/"*.go /opt/quasar-bridge/internal/llm/
         sudo cp "${BASE_DIR}/quasar-bridge-patches/cmd/quasar-bridge/"*.go /opt/quasar-bridge/cmd/quasar-bridge/
         if [ -f "${BASE_DIR}/configs/quasar-bridge/llm.json" ]; then
             sudo cp "${BASE_DIR}/configs/quasar-bridge/llm.json" /opt/quasar-bridge/llm.json
@@ -216,8 +218,9 @@ if [ "$UPDATE_BRIDGE" = true ]; then
         fi
     else
         # Remote deploy via SSH
-        ssh "${TARGET_HOST}" "mkdir -p /tmp/update_bridge_internal /tmp/update_bridge_cmd /tmp/update_pkg"
+        ssh "${TARGET_HOST}" "mkdir -p /tmp/update_bridge_internal /tmp/update_bridge_llm /tmp/update_bridge_cmd /tmp/update_pkg"
         scp "${BASE_DIR}/quasar-bridge-patches/internal/bridge/"*.go "${TARGET_HOST}:/tmp/update_bridge_internal/"
+        scp "${BASE_DIR}/quasar-bridge-patches/internal/llm/"*.go "${TARGET_HOST}:/tmp/update_bridge_llm/"
         scp "${BASE_DIR}/quasar-bridge-patches/cmd/quasar-bridge/"*.go "${TARGET_HOST}:/tmp/update_bridge_cmd/"
         scp "${BASE_DIR}/configs/quasar-bridge/smarttube_mcp.py" "${TARGET_HOST}:/tmp/update_pkg/"
         scp "${BASE_DIR}/scripts/station-stream.py" "${TARGET_HOST}:/tmp/update_pkg/"
@@ -230,9 +233,10 @@ if [ "$UPDATE_BRIDGE" = true ]; then
 
         ssh "${TARGET_HOST}" bash -s << 'REMOTE_EOF'
 set -euo pipefail
-sudo mkdir -p /opt/quasar-bridge/internal/bridge /opt/quasar-bridge/cmd/quasar-bridge /opt/smarttube-bridge /usr/local/bin
+sudo mkdir -p /opt/quasar-bridge/internal/bridge /opt/quasar-bridge/internal/llm /opt/quasar-bridge/cmd/quasar-bridge /opt/smarttube-bridge /usr/local/bin
 
 sudo cp /tmp/update_bridge_internal/*.go /opt/quasar-bridge/internal/bridge/
+sudo cp /tmp/update_bridge_llm/*.go /opt/quasar-bridge/internal/llm/
 sudo cp /tmp/update_bridge_cmd/*.go /opt/quasar-bridge/cmd/quasar-bridge/
 sudo chmod -R a+rX /opt/quasar-bridge
 sudo cp /tmp/update_pkg/smarttube_mcp.py /opt/smarttube-bridge/smarttube_mcp.py
@@ -266,7 +270,7 @@ else
     echo "[-] Quasar Bridge service failed to start!"
     systemctl status quasar-bridge --no-pager || true
 fi
-rm -rf /tmp/update_bridge_internal /tmp/update_bridge_cmd /tmp/update_pkg
+rm -rf /tmp/update_bridge_internal /tmp/update_bridge_llm /tmp/update_bridge_cmd /tmp/update_pkg
 REMOTE_EOF
     fi
 fi

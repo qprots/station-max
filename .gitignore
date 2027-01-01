@@ -53,3 +53,17 @@ yartc/station/dist/
 yartc/phone/android/dist/
 *.sha256
 *.idsig
+
+# Local SSH keys (never commit private keys)
+ssh/id_*
+!ssh/README.md
+
+# Local Android / Java keystores
+*.keystore
+*.jks
+*.p12
+
+# Router fakequasar CA bundle (provide locally) & certificates
+router-fakequasar/ca-certificates.crt
+router-fakequasar/fullchain*.pem
+router-fakequasar/*.key
